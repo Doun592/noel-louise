@@ -1,9 +1,9 @@
 /* ============================================================
    Joyeux Noël Louloute — Configuration facile
    ============================================================ */
-// Optionnel : colle ici ta clé gratuite Web3Forms (https://web3forms.com)
-// pour recevoir le menu de Louise directement par e-mail sans WhatsApp.
-const WEB3FORMS_ACCESS_KEY = "";
+// Clé gratuite Web3Forms (https://web3forms.com)
+// pour recevoir le menu de Louise directement par e-mail.
+const WEB3FORMS_ACCESS_KEY = "6ef8a2a8-1e75-4180-93b0-364dd21409d7";
 
 const DEPARTURE_ISO = "2027-02-09T09:30:00+01:00";
 
@@ -48,37 +48,85 @@ const screens = {
 let activeScreen = "intro";
 let forestGame = null;
 let countdownTimer = null;
+let transitionTimer = null;
 
-function showScreen(name) {
-  Object.keys(screens).forEach((key) => {
-    const el = screens[key];
-    if (key === name) {
-      el.classList.add("screen--active");
-    } else {
-      el.classList.remove("screen--active");
-    }
-  });
-  activeScreen = name;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+function prefersReducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
-  if (name === "game") {
-    if (!forestGame) {
-      forestGame = new ForestGame("game-canvas", {
-        onClueFound: handleClueFound,
-        onProgress: updateLanternHud,
-        onAllCluesFound: handleAllCluesFound,
-        onReachCabin: handleReachCabin
-      });
-    }
-    forestGame.resize();
-    forestGame.start();
-  } else if (forestGame) {
-    forestGame.stop();
+function showScreen(name, options) {
+  const opts = options || {};
+  const prevName = activeScreen;
+  const prevEl = screens[prevName];
+  const nextEl = screens[name];
+  if (!nextEl) return;
+
+  if (transitionTimer) {
+    clearTimeout(transitionTimer);
+    transitionTimer = null;
   }
 
-  if (name === "reveal") {
-    startCountdown();
+  const commitSwitch = () => {
+    Object.keys(screens).forEach((key) => {
+      const el = screens[key];
+      el.classList.remove("screen--zoom-out", "screen--zoom-in");
+      if (key === name) {
+        el.classList.add("screen--active");
+      } else {
+        el.classList.remove("screen--active");
+      }
+    });
+
+    if (opts.zoomIn && !prefersReducedMotion()) {
+      void nextEl.offsetWidth;
+      nextEl.classList.add("screen--zoom-in");
+    }
+
+    activeScreen = name;
+    window.scrollTo({ top: 0, behavior: opts.fromCabin ? "auto" : "smooth" });
+
+    if (name === "game") {
+      if (!forestGame) {
+        forestGame = new ForestGame("game-canvas", {
+          onClueFound: handleClueFound,
+          onProgress: updateLanternHud,
+          onWarmthChange: handleWarmthChange,
+          onAllCluesFound: handleAllCluesFound,
+          onCabinZoomEnd: handleCabinZoomEnd,
+          onReachCabin: () => handleReachCabin(true)
+        });
+      }
+      forestGame.resize();
+      forestGame.start();
+    } else if (forestGame) {
+      forestGame.stop();
+    }
+
+    if (name === "reveal") {
+      startCountdown();
+      if (opts.fromCabin) {
+        const flash = document.getElementById("cabin-flash");
+        if (flash) {
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              flash.classList.remove("cabin-flash--active");
+            }, 60);
+          });
+        }
+      }
+    }
+  };
+
+  if (opts.zoomFromIntro && prevEl && prevName !== name && !prefersReducedMotion()) {
+    prevEl.classList.add("screen--zoom-out");
+    transitionTimer = setTimeout(() => {
+      transitionTimer = null;
+      commitSwitch();
+    }, 360);
+    return;
   }
+
+  commitSwitch();
 }
 
 /* ============================================================
@@ -164,22 +212,34 @@ class ForestGame {
     this.h = 460;
     this.dpr = 1;
 
-    this.fox = {
+    // Masque de brume dynamique hors-écran
+    this.fogCanvas = document.createElement("canvas");
+    this.fogCtx = this.fogCanvas.getContext("2d");
+    this.fogOpacity = 1;
+
+    this.owl = {
       x: 0.50,
-      y: 0.84,
+      y: 0.87,
       vx: 0,
       vy: 0,
       facing: 1,
-      bob: 0,
-      moving: false
+      wingPhase: 0,
+      bank: 0,
+      moving: false,
+      invulnTimer: 0
     };
 
-    this.target = { x: 0.50, y: 0.84 };
+    this.maxWarmth = 3;
+    this.warmth = 3;
+    this.shakeTimer = 0;
+    this.timeSinceClue = 0;
+
+    this.target = { x: 0.50, y: 0.87 };
     this.pointerActive = false;
     this.hasInteracted = false;
     this.ripples = [];
-    this.pawprints = [];
-    this.pawTimer = 0;
+    this.featherTrails = [];
+    this.trailTimer = 0;
     this.particles = [];
     this.smoke = [];
     this.smokeTimer = 0;
@@ -191,8 +251,17 @@ class ForestGame {
       { x: 0.78, y: 0.33, found: false, pop: 0 }
     ];
 
+    // 3 tourbillons de givre patrouillant sur des trajectoires lisibles et équitables
+    this.gusts = [
+      { cx: 0.50, cy: 0.67, rx: 0.13, ry: 0.025, speed: 1.25, phase: 0, r: 0.042, x: 0.50, y: 0.67, active: true, angle: 0 },
+      { cx: 0.25, cy: 0.53, rx: 0.075, ry: 0.06, speed: 1.45, phase: 2.1, r: 0.040, x: 0.25, y: 0.53, active: true, angle: 1.2 },
+      { cx: 0.74, cy: 0.49, rx: 0.075, ry: 0.07, speed: 1.35, phase: 4.2, r: 0.040, x: 0.74, y: 0.49, active: true, angle: 2.4 }
+    ];
+
     this.cabin = { x: 0.50, y: 0.21, revealed: false, alpha: 0, reached: false };
     this.finishTimer = 0;
+    this._zoomFlashFired = false;
+    this._finishFired = false;
 
     this.stars = Array.from({ length: 34 }, () => ({
       x: Math.random(),
@@ -211,24 +280,33 @@ class ForestGame {
       phase: Math.random() * Math.PI * 2
     }));
 
-    // Arbres en bordure pour dégager toute la clairière et les 4 lanternes
+    // Arbres en bordure (décor) + 7 sapins intérieurs contournables (obstacles doux)
     this.trees = [
-      { x: 0.06, y: 0.22, s: 0.92 },
-      { x: 0.14, y: 0.17, s: 0.78 },
-      { x: 0.31, y: 0.16, s: 0.72 },
-      { x: 0.69, y: 0.16, s: 0.74 },
-      { x: 0.86, y: 0.18, s: 0.80 },
-      { x: 0.95, y: 0.24, s: 0.94 },
+      { x: 0.06, y: 0.22, s: 0.92, collidable: false },
+      { x: 0.14, y: 0.17, s: 0.78, collidable: false },
+      { x: 0.31, y: 0.16, s: 0.72, collidable: false },
+      { x: 0.69, y: 0.16, s: 0.74, collidable: false },
+      { x: 0.86, y: 0.18, s: 0.80, collidable: false },
+      { x: 0.95, y: 0.24, s: 0.94, collidable: false },
 
-      { x: 0.05, y: 0.43, s: 0.96 },
-      { x: 0.95, y: 0.42, s: 0.98 },
-      { x: 0.07, y: 0.58, s: 0.88 },
-      { x: 0.93, y: 0.57, s: 0.88 },
+      { x: 0.05, y: 0.43, s: 0.96, collidable: false },
+      { x: 0.95, y: 0.42, s: 0.98, collidable: false },
+      { x: 0.07, y: 0.58, s: 0.88, collidable: false },
+      { x: 0.93, y: 0.57, s: 0.88, collidable: false },
 
-      { x: 0.06, y: 0.86, s: 1.04 },
-      { x: 0.14, y: 0.92, s: 0.92 },
-      { x: 0.86, y: 0.92, s: 0.94 },
-      { x: 0.95, y: 0.85, s: 1.06 }
+      { x: 0.06, y: 0.86, s: 1.04, collidable: false },
+      { x: 0.14, y: 0.92, s: 0.92, collidable: false },
+      { x: 0.86, y: 0.92, s: 0.94, collidable: false },
+      { x: 0.95, y: 0.85, s: 1.06, collidable: false },
+
+      // Sapins intérieurs navigables
+      { x: 0.36, y: 0.76, s: 0.82, collidable: true, radius: 0.040 },
+      { x: 0.64, y: 0.74, s: 0.84, collidable: true, radius: 0.040 },
+      { x: 0.50, y: 0.56, s: 0.94, collidable: true, radius: 0.040 },
+      { x: 0.32, y: 0.51, s: 0.82, collidable: true, radius: 0.040 },
+      { x: 0.68, y: 0.49, s: 0.84, collidable: true, radius: 0.040 },
+      { x: 0.36, y: 0.30, s: 0.80, collidable: true, radius: 0.040 },
+      { x: 0.64, y: 0.30, s: 0.80, collidable: true, radius: 0.040 }
     ].sort((a, b) => a.y - b.y);
 
     this.keys = new Set();
@@ -321,13 +399,30 @@ class ForestGame {
     this.canvas.width = Math.floor(cssWidth * this.dpr);
     this.canvas.height = Math.floor(cssHeight * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    this.fogCanvas.width = cssWidth;
+    this.fogCanvas.height = cssHeight;
   }
 
   reset() {
-    this.fox = { x: 0.50, y: 0.84, vx: 0, vy: 0, facing: 1, bob: 0, moving: false };
-    this.target = { x: 0.50, y: 0.84 };
+    this.owl = {
+      x: 0.50,
+      y: 0.87,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      wingPhase: 0,
+      bank: 0,
+      moving: false,
+      invulnTimer: 0
+    };
+    this.warmth = this.maxWarmth;
+    this.shakeTimer = 0;
+    this.fogOpacity = 1;
+    this.timeSinceClue = 0;
+    this.target = { x: 0.50, y: 0.87 };
     this.ripples = [];
-    this.pawprints = [];
+    this.featherTrails = [];
     this.particles = [];
     this.smoke = [];
     this.paused = false;
@@ -335,20 +430,34 @@ class ForestGame {
     this.cabin.alpha = 0;
     this.cabin.reached = false;
     this.finishTimer = 0;
+    this._zoomFlashFired = false;
+    this._finishFired = false;
     this.lanterns.forEach((l) => {
       l.found = false;
       l.pop = 0;
+    });
+    this.gusts.forEach((g) => {
+      g.active = true;
+      g.x = g.cx + Math.cos(g.phase) * g.rx;
+      g.y = g.cy + Math.sin(g.phase) * g.ry;
     });
     this.hasInteracted = false;
     const hint = document.getElementById("game-hint-pill");
     if (hint) hint.classList.remove("hint-pill--hidden");
     this.cb.onProgress(0, this.lanterns.length);
+    if (this.cb.onWarmthChange) this.cb.onWarmthChange(this.warmth, this.maxWarmth, "reset");
   }
 
   revealCabin() {
     if (!this.cabin.revealed) {
       this.cabin.revealed = true;
-      this.spawnBurst(this.cabin.x, this.cabin.y, 26, "#fde68a");
+      this.spawnBurst(this.cabin.x, this.cabin.y, 28, "#fde68a");
+      this.gusts.forEach((g) => {
+        if (g.active) {
+          g.active = false;
+          this.spawnBurst(g.x, g.y, 16, "#fde68a");
+        }
+      });
     }
   }
 
@@ -415,10 +524,23 @@ class ForestGame {
       if (this.ripples[i].age > 0.65) this.ripples.splice(i, 1);
     }
 
-    // Traces de pattes
-    for (let i = this.pawprints.length - 1; i >= 0; i -= 1) {
-      this.pawprints[i].age += dt;
-      if (this.pawprints[i].age > 3.6) this.pawprints.splice(i, 1);
+    // Traces de poussière dorée et plumes légères en vol
+    for (let i = this.featherTrails.length - 1; i >= 0; i -= 1) {
+      const tr = this.featherTrails[i];
+      tr.age += dt;
+      tr.y += dt * 0.012;
+      tr.x += Math.sin(this.elapsed * 3.2 + tr.drift) * dt * 0.008;
+      if (tr.age > 1.8) this.featherTrails.splice(i, 1);
+    }
+
+    // Secousse courte lors d'une rafale
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    }
+
+    // Clignotement doux d'invulnérabilité
+    if (this.owl.invulnTimer > 0) {
+      this.owl.invulnTimer = Math.max(0, this.owl.invulnTimer - dt);
     }
 
     // Étincelles
@@ -429,6 +551,23 @@ class ForestGame {
       p.y += p.vy * dt;
       p.vy += 0.16 * dt;
       if (p.age >= p.maxAge) this.particles.splice(i, 1);
+    }
+
+    // Dissipation douce de la brume une fois le refuge révélé
+    if (this.cabin.revealed) {
+      this.fogOpacity = Math.max(0, this.fogOpacity - dt * 0.65);
+    }
+
+    // Tourbillons de givre patrouilleurs
+    for (let i = 0; i < this.gusts.length; i += 1) {
+      const g = this.gusts[i];
+      if (!g.active) continue;
+      if (!this.paused) {
+        g.phase += dt * g.speed;
+      }
+      g.angle += dt * 4.8;
+      g.x = g.cx + Math.cos(g.phase) * g.rx;
+      g.y = g.cy + Math.sin(g.phase * 1.15) * g.ry;
     }
 
     // Apparition de la cabane finale
@@ -456,10 +595,20 @@ class ForestGame {
       if (s.age >= s.maxAge) this.smoke.splice(i, 1);
     }
 
-    // Transition finale après avoir atteint le refuge
+    // Transition zoom cinématique vers la fenêtre du refuge
     if (this.cabin.reached) {
       this.finishTimer += dt;
-      if (this.finishTimer > 1.15 && !this._finishFired) {
+      this.owl.wingPhase += dt * 11;
+      // Aluco glisse doucement vers la fenêtre illuminée
+      this.owl.x += (this.cabin.x - this.owl.x) * Math.min(1, dt * 4.5);
+      this.owl.y += (this.cabin.y - 0.02 - this.owl.y) * Math.min(1, dt * 4.5);
+      this.owl.bank *= Math.max(0, 1 - dt * 8);
+
+      if (this.finishTimer >= 1.1 && !this._zoomFlashFired) {
+        this._zoomFlashFired = true;
+        if (this.cb.onCabinZoomEnd) this.cb.onCabinZoomEnd();
+      }
+      if (this.finishTimer >= 1.45 && !this._finishFired) {
         this._finishFired = true;
         this.cb.onReachCabin();
       }
@@ -467,6 +616,10 @@ class ForestGame {
     }
 
     if (this.paused) return;
+
+    if (!this.cabin.revealed) {
+      this.timeSinceClue += dt;
+    }
 
     // Clavier (flèches / WASD / ZQSD)
     let kx = 0;
@@ -478,13 +631,13 @@ class ForestGame {
 
     if (kx !== 0 || ky !== 0) {
       const mag = Math.hypot(kx, ky);
-      this.target.x = Math.max(0.08, Math.min(0.92, this.fox.x + (kx / mag) * 0.14));
-      this.target.y = Math.max(0.20, Math.min(0.91, this.fox.y + (ky / mag) * 0.14));
+      this.target.x = Math.max(0.08, Math.min(0.92, this.owl.x + (kx / mag) * 0.14));
+      this.target.y = Math.max(0.20, Math.min(0.91, this.owl.y + (ky / mag) * 0.14));
     }
 
-    // Déplacement fluide vers la cible
-    const dx = this.target.x - this.fox.x;
-    const dy = this.target.y - this.fox.y;
+    // Vol fluide vers la cible
+    const dx = this.target.x - this.owl.x;
+    const dy = this.target.y - this.owl.y;
     const dist = Math.hypot(dx, dy);
 
     if (dist > 0.006) {
@@ -492,42 +645,114 @@ class ForestGame {
       const desiredSpeed = Math.min(maxSpeed, dist * 3.8);
       const tx = (dx / dist) * desiredSpeed;
       const ty = (dy / dist) * desiredSpeed;
-      this.fox.vx += (tx - this.fox.vx) * Math.min(1, dt * 10);
-      this.fox.vy += (ty - this.fox.vy) * Math.min(1, dt * 10);
-      this.fox.moving = true;
-      if (Math.abs(this.fox.vx) > 0.015) {
-        this.fox.facing = this.fox.vx > 0 ? 1 : -1;
+      this.owl.vx += (tx - this.owl.vx) * Math.min(1, dt * 9.5);
+      this.owl.vy += (ty - this.owl.vy) * Math.min(1, dt * 9.5);
+      this.owl.moving = true;
+      if (Math.abs(this.owl.vx) > 0.015) {
+        this.owl.facing = this.owl.vx > 0 ? 1 : -1;
       }
-      this.fox.bob += dt * 12;
-      this.pawTimer += dt;
-      if (this.pawTimer > 0.18) {
-        this.pawTimer = 0;
-        this.pawprints.push({
-          x: this.fox.x + (Math.random() - 0.5) * 0.012,
-          y: this.fox.y + 0.022,
+      this.owl.wingPhase += dt * 13.5;
+      const targetBank = Math.max(-0.24, Math.min(0.24, this.owl.vx * 0.95));
+      this.owl.bank += (targetBank - this.owl.bank) * Math.min(1, dt * 8);
+
+      this.trailTimer += dt;
+      if (this.trailTimer > 0.085) {
+        this.trailTimer = 0;
+        this.featherTrails.push({
+          x: this.owl.x + (Math.random() - 0.5) * 0.032,
+          y: this.owl.y + 0.008 + (Math.random() - 0.5) * 0.012,
+          r: 1.8 + Math.random() * 2.2,
           age: 0,
-          alt: this.pawprints.length % 2
+          drift: Math.random() * Math.PI * 2,
+          gold: Math.random() > 0.42
         });
       }
     } else {
-      this.fox.vx *= Math.max(0, 1 - dt * 12);
-      this.fox.vy *= Math.max(0, 1 - dt * 12);
-      this.fox.moving = false;
+      this.owl.vx *= Math.max(0, 1 - dt * 10);
+      this.owl.vy *= Math.max(0, 1 - dt * 10);
+      this.owl.moving = false;
+      this.owl.wingPhase += dt * 5.8;
+      this.owl.bank *= Math.max(0, 1 - dt * 7);
     }
 
-    this.fox.x = Math.max(0.08, Math.min(0.92, this.fox.x + this.fox.vx * dt));
-    this.fox.y = Math.max(0.20, Math.min(0.91, this.fox.y + this.fox.vy * dt));
+    this.owl.x = Math.max(0.08, Math.min(0.92, this.owl.x + this.owl.vx * dt));
+    this.owl.y = Math.max(0.20, Math.min(0.91, this.owl.y + this.owl.vy * dt));
+
+    // Collision douce (glissade radiale) autour des sapins intérieurs
+    const minDim = Math.min(this.w, this.h);
+    for (let i = 0; i < this.trees.length; i += 1) {
+      const t = this.trees[i];
+      if (!t.collidable) continue;
+      const rx = (this.owl.x - t.x) * this.w;
+      const ry = (this.owl.y - (t.y + 0.005)) * this.h;
+      const d = Math.hypot(rx, ry);
+      const minR = (t.radius || 0.040) * minDim + minDim * 0.018;
+      if (d < minR) {
+        const nx = d > 0.001 ? rx / d : 0;
+        const ny = d > 0.001 ? ry / d : 1;
+        this.owl.x = Math.max(0.08, Math.min(0.92, t.x + (nx * minR) / this.w));
+        this.owl.y = Math.max(0.20, Math.min(0.91, t.y + 0.005 + (ny * minR) / this.h));
+      }
+    }
+
+    // Collision avec les tourbillons de givre
+    if (!this.cabin.revealed && this.owl.invulnTimer <= 0) {
+      for (let i = 0; i < this.gusts.length; i += 1) {
+        const g = this.gusts[i];
+        if (!g.active) continue;
+        const gx = (this.owl.x - g.x) * this.w;
+        const gy = (this.owl.y - g.y) * this.h;
+        const gd = Math.hypot(gx, gy);
+        const hitDist = (g.r + 0.022) * minDim;
+        if (gd < hitDist) {
+          this.warmth = Math.max(0, this.warmth - 1);
+          this.owl.invulnTimer = 1.45;
+          this.shakeTimer = 0.28;
+          this.spawnBurst(this.owl.x, this.owl.y, 18, "#7dd3fc");
+
+          // Légère poussée de recul hors de la rafale
+          const px = gd > 0.001 ? gx / gd : 0;
+          const py = gd > 0.001 ? gy / gd : 1;
+          this.owl.vx = px * 0.28;
+          this.owl.vy = py * 0.28;
+          this.target.x = Math.max(0.08, Math.min(0.92, this.owl.x + px * 0.09));
+          this.target.y = Math.max(0.20, Math.min(0.91, this.owl.y + py * 0.09));
+
+          if (this.warmth <= 0) {
+            this.owl.x = 0.50;
+            this.owl.y = 0.87;
+            this.owl.vx = 0;
+            this.owl.vy = 0;
+            this.target.x = 0.50;
+            this.target.y = 0.87;
+            this.pointerActive = false;
+            this.keys.clear();
+            this.warmth = this.maxWarmth;
+            this.spawnBurst(this.owl.x, this.owl.y, 20, "#bae6fd");
+            if (this.cb.onWarmthChange) this.cb.onWarmthChange(this.warmth, this.maxWarmth, "reset");
+          } else if (this.cb.onWarmthChange) {
+            this.cb.onWarmthChange(this.warmth, this.maxWarmth, "hit");
+          }
+          break;
+        }
+      }
+    }
 
     // Collision avec les 4 lanternes
     for (let i = 0; i < this.lanterns.length; i += 1) {
       const l = this.lanterns[i];
       if (l.found) continue;
-      const dPx = Math.hypot((this.fox.x - l.x) * this.w, (this.fox.y - l.y) * this.h);
-      if (dPx < Math.min(this.w, this.h) * 0.095) {
+      const dPx = Math.hypot((this.owl.x - l.x) * this.w, (this.owl.y - l.y) * this.h);
+      if (dPx < minDim * 0.095) {
         l.found = true;
+        this.timeSinceClue = 0;
         this.pointerActive = false;
         this.keys.clear();
-        this.spawnBurst(l.x, l.y, 20, "#fde68a");
+        this.spawnBurst(l.x, l.y, 22, "#fde68a");
+        if (this.warmth < this.maxWarmth) {
+          this.warmth = Math.min(this.maxWarmth, this.warmth + 1);
+          if (this.cb.onWarmthChange) this.cb.onWarmthChange(this.warmth, this.maxWarmth, "heal");
+        }
         const count = this.lanterns.filter((item) => item.found).length;
         this.cb.onProgress(count, this.lanterns.length);
         this.paused = true;
@@ -538,14 +763,15 @@ class ForestGame {
 
     // Collision avec le refuge illuminé
     if (this.cabin.revealed && !this.cabin.reached && this.cabin.alpha > 0.6) {
-      const dCab = Math.hypot((this.fox.x - this.cabin.x) * this.w, (this.fox.y - (this.cabin.y + 0.05)) * this.h);
-      if (dCab < Math.min(this.w, this.h) * 0.12) {
+      const dCab = Math.hypot((this.owl.x - this.cabin.x) * this.w, (this.owl.y - (this.cabin.y + 0.05)) * this.h);
+      if (dCab < minDim * 0.12) {
         this.cabin.reached = true;
         this._finishFired = false;
+        this._zoomFlashFired = false;
         this.finishTimer = 0;
         this.pointerActive = false;
         this.keys.clear();
-        this.spawnBurst(this.cabin.x, this.cabin.y, 38);
+        this.spawnBurst(this.cabin.x, this.cabin.y, 40, "#fde68a");
       }
     }
   }
@@ -556,6 +782,27 @@ class ForestGame {
     const h = this.h;
 
     ctx.clearRect(0, 0, w, h);
+
+    // Transformation caméra : micro-secousse + zoom cinématique final vers le refuge
+    ctx.save();
+    if (this.shakeTimer > 0) {
+      const intensity = (this.shakeTimer / 0.28) * 6;
+      ctx.translate((Math.random() - 0.5) * intensity * 2, (Math.random() - 0.5) * intensity * 2);
+    }
+
+    let zoomT = 0;
+    if (this.cabin.reached) {
+      zoomT = Math.min(1, this.finishTimer / 1.35);
+      const e = zoomT < 0.5
+        ? 4 * zoomT * zoomT * zoomT
+        : 1 - Math.pow(-2 * zoomT + 2, 3) / 2;
+      const scale = 1 + e * 2.6;
+      const focusX = w * 0.5 + (this.cabin.x * w - w * 0.5) * e;
+      const focusY = h * 0.5 + ((this.cabin.y - 0.01) * h - h * 0.5) * e;
+      ctx.translate(w * 0.5, h * 0.5);
+      ctx.scale(scale, scale);
+      ctx.translate(-focusX, -focusY);
+    }
 
     // 1. Ciel nocturne hivernal
     const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.34);
@@ -657,20 +904,22 @@ class ForestGame {
       ctx.setLineDash([7, 9]);
       ctx.lineDashOffset = -this.elapsed * 18;
       ctx.beginPath();
-      ctx.moveTo(this.fox.x * w, this.fox.y * h);
-      ctx.quadraticCurveTo(w * 0.50, (this.fox.y + this.cabin.y) * 0.52 * h, this.cabin.x * w, (this.cabin.y + 0.06) * h);
+      ctx.moveTo(this.owl.x * w, this.owl.y * h);
+      ctx.quadraticCurveTo(w * 0.50, (this.owl.y + this.cabin.y) * 0.52 * h, this.cabin.x * w, (this.cabin.y + 0.06) * h);
       ctx.stroke();
       ctx.restore();
     }
     ctx.restore();
 
-    // 4. Traces de pattes dans la neige
-    for (let i = 0; i < this.pawprints.length; i += 1) {
-      const pp = this.pawprints[i];
-      const alpha = Math.max(0, 1 - pp.age / 3.6) * 0.42;
-      ctx.fillStyle = "rgba(42, 75, 115, " + alpha.toFixed(2) + ")";
+    // 4. Traînée de poussière dorée et plumes légères d'Aluco
+    for (let i = 0; i < this.featherTrails.length; i += 1) {
+      const tr = this.featherTrails[i];
+      const alpha = Math.max(0, 1 - tr.age / 1.8) * 0.62;
+      ctx.fillStyle = tr.gold
+        ? "rgba(253, 230, 138, " + alpha.toFixed(2) + ")"
+        : "rgba(186, 230, 253, " + alpha.toFixed(2) + ")";
       ctx.beginPath();
-      ctx.ellipse(pp.x * w + (pp.alt ? 4 : -4), pp.y * h, 3.2, 2.2, 0, 0, Math.PI * 2);
+      ctx.arc(tr.x * w, tr.y * h, tr.r * (1 - tr.age / 2.2), 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -686,7 +935,7 @@ class ForestGame {
       ctx.stroke();
     }
 
-    // 6. Éléments triés par profondeur (Y) : arbres, cabane, lanternes, renard
+    // 6. Éléments triés par profondeur (Y) : arbres, cabane, lanternes, tourbillons, Aluco
     const drawList = [];
 
     for (let i = 0; i < this.trees.length; i += 1) {
@@ -703,7 +952,14 @@ class ForestGame {
       drawList.push({ y: l.y, draw: () => this.drawLantern(l, i) });
     }
 
-    drawList.push({ y: this.fox.y, draw: () => this.drawFox(this.fox.x * w, this.fox.y * h) });
+    for (let i = 0; i < this.gusts.length; i += 1) {
+      const g = this.gusts[i];
+      if (g.active) {
+        drawList.push({ y: g.y, draw: () => this.drawGust(g, i) });
+      }
+    }
+
+    drawList.push({ y: this.owl.y, draw: () => this.drawOwl(this.owl.x * w, this.owl.y * h, zoomT) });
 
     drawList.sort((a, b) => a.y - b.y);
     for (let i = 0; i < drawList.length; i += 1) {
@@ -731,12 +987,172 @@ class ForestGame {
       ctx.fill();
     }
 
-    // 9. Léger vignettage nocturne pour l'ambiance cosy
+    // 8b. Brume nocturne dynamique avec halos percés
+    if (this.fogOpacity > 0.01) {
+      this.renderFog(w, h);
+    }
+
+    // 8c. Subtile étincelle guide vers la lanterne la plus proche si besoin
+    if (!this.cabin.revealed && this.timeSinceClue > 4.5 && !this.paused) {
+      let nearest = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < this.lanterns.length; i += 1) {
+        const l = this.lanterns[i];
+        if (l.found) continue;
+        const d = Math.hypot(l.x - this.owl.x, l.y - this.owl.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = l;
+        }
+      }
+      if (nearest && bestDist > 0.09) {
+        const angle = Math.atan2((nearest.y - this.owl.y) * h, (nearest.x - this.owl.x) * w);
+        const pulse = 0.55 + 0.45 * Math.sin(this.elapsed * 4.5);
+        const gx = this.owl.x * w + Math.cos(angle) * 44;
+        const gy = this.owl.y * h + Math.sin(angle) * 44;
+        ctx.save();
+        ctx.globalAlpha = 0.65 * pulse;
+        ctx.fillStyle = "#fde68a";
+        ctx.translate(gx, gy);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-4, -4.5);
+        ctx.lineTo(-1.5, 0);
+        ctx.lineTo(-4, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore(); // Fin de la transformation caméra (secousse + zoom)
+
+    // 9. Lueur dorée grandissante pendant le zoom dans le refuge
+    if (this.cabin.reached && zoomT > 0.45) {
+      const glowAlpha = Math.min(1, (zoomT - 0.45) / 0.55);
+      const portalGlow = ctx.createRadialGradient(w * 0.5, h * 0.48, 12, w * 0.5, h * 0.48, Math.max(w, h) * 0.72);
+      portalGlow.addColorStop(0, "rgba(254, 243, 199, " + (glowAlpha * 0.92).toFixed(2) + ")");
+      portalGlow.addColorStop(0.55, "rgba(251, 191, 36, " + (glowAlpha * 0.56).toFixed(2) + ")");
+      portalGlow.addColorStop(1, "rgba(245, 158, 11, " + (glowAlpha * 0.25).toFixed(2) + ")");
+      ctx.fillStyle = portalGlow;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    // 10. Léger vignettage nocturne pour l'ambiance cosy
     const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
     vig.addColorStop(0, "rgba(7, 20, 38, 0)");
     vig.addColorStop(1, "rgba(5, 14, 28, 0.36)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
+  }
+
+  renderFog(w, h) {
+    const fctx = this.fogCtx;
+    if (!fctx) return;
+    const minDim = Math.min(w, h);
+
+    fctx.globalCompositeOperation = "source-over";
+    fctx.clearRect(0, 0, w, h);
+    fctx.fillStyle = "rgba(4, 13, 28, " + (0.66 * this.fogOpacity).toFixed(3) + ")";
+    fctx.fillRect(0, 0, w, h);
+
+    fctx.globalCompositeOperation = "destination-out";
+
+    const cutHole = (cx, cy, r, strength) => {
+      const grad = fctx.createRadialGradient(cx, cy, r * 0.14, cx, cy, r);
+      grad.addColorStop(0, "rgba(0, 0, 0, " + strength + ")");
+      grad.addColorStop(0.6, "rgba(0, 0, 0, " + (strength * 0.55) + ")");
+      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      fctx.fillStyle = grad;
+      fctx.beginPath();
+      fctx.arc(cx, cy, r, 0, Math.PI * 2);
+      fctx.fill();
+    };
+
+    // Grand halo chaleureux autour d'Aluco
+    cutHole(this.owl.x * w, this.owl.y * h, minDim * 0.25, 1);
+
+    // Lanternes : grand halo permanent si trouvée, lueur pulsante discrète sinon
+    for (let i = 0; i < this.lanterns.length; i += 1) {
+      const l = this.lanterns[i];
+      if (l.found) {
+        cutHole(l.x * w, l.y * h, minDim * 0.17, 0.94);
+      } else {
+        const pulse = 0.85 + 0.18 * Math.sin(this.elapsed * 3.1 + i * 1.5);
+        cutHole(l.x * w, l.y * h, minDim * 0.092 * pulse, 0.78);
+      }
+    }
+
+    // Tourbillons légèrement visibles pour qu'ils restent lisibles et équitables
+    for (let i = 0; i < this.gusts.length; i += 1) {
+      const g = this.gusts[i];
+      if (g.active) {
+        cutHole(g.x * w, g.y * h, minDim * 0.075, 0.55);
+      }
+    }
+
+    // Cabane révélée
+    if (this.cabin.revealed) {
+      cutHole(this.cabin.x * w, this.cabin.y * h, minDim * 0.24, 1);
+    }
+
+    fctx.globalCompositeOperation = "source-over";
+    this.ctx.drawImage(this.fogCanvas, 0, 0, w, h);
+  }
+
+  drawGust(g, index) {
+    const ctx = this.ctx;
+    const x = g.x * this.w;
+    const y = g.y * this.h;
+    const minDim = Math.min(this.w, this.h);
+    const rad = g.r * minDim;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Halo glacé translucide
+    const frostHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, rad * 1.45);
+    frostHalo.addColorStop(0, "rgba(186, 230, 253, 0.42)");
+    frostHalo.addColorStop(0.5, "rgba(125, 211, 252, 0.20)");
+    frostHalo.addColorStop(1, "rgba(125, 211, 252, 0)");
+    ctx.fillStyle = frostHalo;
+    ctx.beginPath();
+    ctx.arc(0, 0, rad * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spirales de vent en rotation
+    ctx.rotate(g.angle);
+    for (let arm = 0; arm < 3; arm += 1) {
+      ctx.save();
+      ctx.rotate((Math.PI * 2 * arm) / 3);
+      ctx.strokeStyle = arm % 2 === 0 ? "rgba(224, 242, 254, 0.78)" : "rgba(125, 211, 252, 0.68)";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.72, 0.1, Math.PI * 0.78);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad * 0.42, 0.45, Math.PI * 1.15);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Flocons orbitant autour du tourbillon
+    for (let f = 0; f < 4; f += 1) {
+      const fa = g.angle * 0.5 + (Math.PI * 2 * f) / 4 + index;
+      const fx = Math.cos(fa) * rad * 0.92;
+      const fy = Math.sin(fa) * rad * 0.92;
+      ctx.fillStyle = "rgba(240, 249, 255, 0.85)";
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   drawPine(x, y, scale) {
@@ -998,145 +1414,196 @@ class ForestGame {
     ctx.restore();
   }
 
-  drawFox(x, y) {
+  drawOwl(x, y, zoomT) {
     const ctx = this.ctx;
-    const bobOffset = this.fox.moving ? Math.abs(Math.sin(this.fox.bob)) * -5.5 : Math.sin(this.elapsed * 2.4) * -1.4;
-    const tailWag = Math.sin(this.elapsed * (this.fox.moving ? 9 : 3.2)) * 0.14;
+    const flap = Math.sin(this.owl.wingPhase);
+    const hoverY = -6 + Math.sin(this.owl.wingPhase * 0.5) * 3.5;
+    const wingLift = flap * (this.owl.moving ? 14 : 9);
+    const shadowScale = 1 - Math.abs(flap) * 0.12;
+    const fadeOut = this.cabin.reached ? Math.max(0, 1 - zoomT * 1.15) : 1;
 
     ctx.save();
     ctx.translate(x, y);
 
-    // Chaleur de la petite lanterne du renard sur la neige
-    const foxGlow = ctx.createRadialGradient(this.fox.facing * 18, -6, 4, this.fox.facing * 18, -6, 62);
-    foxGlow.addColorStop(0, "rgba(254, 240, 138, 0.34)");
-    foxGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
-    ctx.fillStyle = foxGlow;
+    if (this.owl.invulnTimer > 0 && Math.floor(this.owl.invulnTimer * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.45 * fadeOut;
+    } else {
+      ctx.globalAlpha = fadeOut;
+    }
+
+    // Halo doré chaleureux projeté sur la neige
+    const owlGlow = ctx.createRadialGradient(0, hoverY + 8, 4, 0, hoverY + 8, 66);
+    owlGlow.addColorStop(0, "rgba(254, 240, 138, 0.36)");
+    owlGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
+    ctx.fillStyle = owlGlow;
     ctx.beginPath();
-    ctx.arc(this.fox.facing * 18, -6, 62, 0, Math.PI * 2);
+    ctx.arc(0, hoverY + 8, 66, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ombre douce au sol
-    ctx.fillStyle = "rgba(18, 44, 78, 0.28)";
+    // Ombre ovale douce sur la neige en dessous
+    ctx.fillStyle = "rgba(18, 44, 78, 0.24)";
     ctx.beginPath();
-    ctx.ellipse(0, 10, 18, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 22, 16 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.translate(0, bobOffset);
-    ctx.scale(this.fox.facing, 1);
+    // Position en vol + léger roulis (bank)
+    ctx.translate(0, hoverY);
+    ctx.rotate(this.owl.bank);
 
-    // Queue touffue avec bout neige
-    ctx.save();
-    ctx.translate(-12, -1);
-    ctx.rotate(-0.35 + tailWag);
-    ctx.fillStyle = "#e06c33";
+    // Petite lanterne/étoile dorée portée doucement sous les serres
+    const charmY = 14 + Math.sin(this.elapsed * 4.5) * 1.4;
+    ctx.strokeStyle = "rgba(253, 230, 138, 0.65)";
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.ellipse(-10, 0, 14, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#f4f9ff";
-    ctx.beginPath();
-    ctx.ellipse(-20, 0, 7, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    ctx.moveTo(0, 8);
+    ctx.lineTo(0, charmY - 4);
+    ctx.stroke();
 
-    // Pattes
-    ctx.fillStyle = "#2c2220";
+    const charmHalo = ctx.createRadialGradient(0, charmY, 1, 0, charmY, 14);
+    charmHalo.addColorStop(0, "rgba(254, 243, 199, 0.95)");
+    charmHalo.addColorStop(0.5, "rgba(251, 191, 36, 0.45)");
+    charmHalo.addColorStop(1, "rgba(251, 191, 36, 0)");
+    ctx.fillStyle = charmHalo;
     ctx.beginPath();
-    ctx.roundRect(-10, 2, 5, 8, 2.5);
-    ctx.roundRect(4, 2, 5, 8, 2.5);
+    ctx.arc(0, charmY, 14, 0, Math.PI * 2);
     ctx.fill();
 
-    // Corps arrondi
-    ctx.fillStyle = "#eb783a";
-    ctx.beginPath();
-    ctx.ellipse(0, -3, 14, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Poitrail crème
-    ctx.fillStyle = "#fff7ed";
-    ctx.beginPath();
-    ctx.ellipse(7, -1, 7, 7.5, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Petite écharpe bleu glacier
-    ctx.fillStyle = "#38bdf8";
-    ctx.beginPath();
-    ctx.roundRect(-5, -13, 18, 6, 3);
-    ctx.fill();
-    ctx.fillStyle = "#7dd3fc";
-    ctx.beginPath();
-    ctx.roundRect(-11, -11, 8, 5, 2.5);
-    ctx.fill();
-
-    // Tête mignonne
-    ctx.save();
-    ctx.translate(6, -18);
-
-    // Oreilles
-    ctx.fillStyle = "#e06c33";
-    ctx.beginPath();
-    ctx.moveTo(-7, -5);
-    ctx.lineTo(-10, -17);
-    ctx.lineTo(-1, -9);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(2, -7);
-    ctx.lineTo(8, -18);
-    ctx.lineTo(10, -5);
-    ctx.closePath();
-    ctx.fill();
-
-    // Intérieur oreilles
-    ctx.fillStyle = "#fff7ed";
-    ctx.beginPath();
-    ctx.moveTo(-6, -7);
-    ctx.lineTo(-8, -13);
-    ctx.lineTo(-3, -9);
-    ctx.closePath();
-    ctx.fill();
-
-    // Visage
-    ctx.fillStyle = "#f28344";
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 12.5, 10.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Joues blanches
-    ctx.fillStyle = "#fff7ed";
-    ctx.beginPath();
-    ctx.ellipse(4.5, 4, 8.5, 5.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Œil & museau
-    ctx.fillStyle = "#172030";
-    ctx.beginPath();
-    ctx.arc(4, -1.5, 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(4.7, -2.2, 0.7, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#172030";
-    ctx.beginPath();
-    ctx.ellipse(12.2, 2.5, 2.4, 1.9, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-
-    // Petite lanterne dorée flottant devant le renard
-    const lx = 22;
-    const ly = -12 + Math.sin(this.elapsed * 4) * 1.8;
     ctx.fillStyle = "#fef3c7";
     ctx.beginPath();
-    ctx.arc(lx, ly, 4.8, 0, Math.PI * 2);
+    ctx.arc(0, charmY, 4.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
-    ctx.arc(lx, ly, 2.6, 0, Math.PI * 2);
+    ctx.arc(0, charmY, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
+    // Queue en éventail
+    ctx.fillStyle = "#6e442c";
+    ctx.beginPath();
+    ctx.moveTo(-7, 7);
+    ctx.quadraticCurveTo(0, 16, 7, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Ailes battantes (Chouette hulotte : brun fauve, pointes sombres, lisérés crème)
+    const drawWing = (side) => {
+      ctx.save();
+      ctx.scale(side, 1);
+
+      ctx.fillStyle = "#8c5a3c";
+      ctx.beginPath();
+      ctx.moveTo(8, -2);
+      ctx.quadraticCurveTo(22, -16 - wingLift * 0.5, 34, -4 - wingLift);
+      ctx.quadraticCurveTo(32, 6 - wingLift * 0.65, 22, 8 - wingLift * 0.3);
+      ctx.quadraticCurveTo(14, 8, 8, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pointes primaires sombres
+      ctx.fillStyle = "#5a3622";
+      ctx.beginPath();
+      ctx.moveTo(22, -8 - wingLift * 0.65);
+      ctx.quadraticCurveTo(30, -10 - wingLift * 0.9, 34, -4 - wingLift);
+      ctx.quadraticCurveTo(32, 5 - wingLift * 0.65, 23, 6 - wingLift * 0.3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Reflet plume fauve clair
+      ctx.strokeStyle = "rgba(220, 184, 150, 0.72)";
+      ctx.lineWidth = 1.7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(11, -1);
+      ctx.quadraticCurveTo(19, -8 - wingLift * 0.35, 27, -3 - wingLift * 0.72);
+      ctx.stroke();
+
+      ctx.restore();
+    };
+
+    drawWing(-1);
+    drawWing(1);
+
+    // Corps arrondi plumeté
+    ctx.fillStyle = "#9e6b47";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 11.5, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Poitrail crème tacheté
+    ctx.fillStyle = "#f6ece1";
+    ctx.beginPath();
+    ctx.ellipse(0, 2.5, 8.2, 8.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Petits chevrons de plumes brunes sur le poitrail
+    ctx.strokeStyle = "rgba(110, 68, 44, 0.55)";
+    ctx.lineWidth = 1.25;
+    ctx.lineCap = "round";
+    [[-3, 1], [3, 1], [0, 4.5], [-2.5, 7.5], [2.5, 7.5]].forEach(([cx, cy]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - 1.5, cy - 0.8);
+      ctx.lineTo(cx, cy + 0.8);
+      ctx.lineTo(cx + 1.5, cy - 0.8);
+      ctx.stroke();
+    });
+
+    // Petite écharpe bleu glacier en hommage au style d'hiver
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.roundRect(-8.5, -7.5, 17, 4.2, 2.2);
+    ctx.fill();
+
+    // Tête ronde de chouette hulotte (Strix aluco)
+    ctx.save();
+    ctx.translate(this.owl.facing * 1.2, -11.5);
+
+    ctx.fillStyle = "#8c5a3c";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11.2, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Disque facial en cœur clair bordé de brun
+    ctx.fillStyle = "#f2e6d8";
+    ctx.strokeStyle = "#6e442c";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 6.2);
+    ctx.bezierCurveTo(-10.5, 5.2, -10.5, -6.5, -4, -6.2);
+    ctx.quadraticCurveTo(0, -5.8, 0, -3.4);
+    ctx.quadraticCurveTo(0, -5.8, 4, -6.2);
+    ctx.bezierCurveTo(10.5, -6.5, 10.5, 5.2, 0, 6.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Grands yeux sombres cerclés d'ambre chaud + reflets
+    [-4.1, 4.1].forEach((ex) => {
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.arc(ex, -0.5, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#17171f";
+      ctx.beginPath();
+      ctx.arc(ex, -0.5, 2.05, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(ex + 0.7, -1.2, 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Petit bec doré courbé
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.moveTo(-2, 1.3);
+    ctx.lineTo(2, 1.3);
+    ctx.lineTo(0, 4.6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
     ctx.restore();
   }
 }
@@ -1155,6 +1622,39 @@ function updateLanternHud(foundCount, total) {
   if (countEl) countEl.textContent = foundCount + " / " + total;
 }
 
+function handleWarmthChange(warmth, maxWarmth, reason) {
+  const feathers = document.querySelectorAll(".feather-pip");
+  feathers.forEach((el, idx) => {
+    el.classList.toggle("feather-pip--lost", idx >= warmth);
+  });
+
+  const meter = document.querySelector(".warmth-meter");
+  const prompt = document.getElementById("game-prompt");
+  if (reason === "hit") {
+    if (meter) {
+      meter.classList.remove("warmth-meter--hit");
+      void meter.offsetWidth;
+      meter.classList.add("warmth-meter--hit");
+    }
+    if (prompt && !prompt.classList.contains("game-prompt--finale")) {
+      prompt.textContent = "Brrr, une rafale de givre ! Aluco a perdu une plume de chaleur…";
+    }
+  } else if (reason === "reset") {
+    if (prompt && !prompt.classList.contains("game-prompt--finale")) {
+      prompt.textContent = "Aluco retourne se réchauffer à l'entrée — tes lanternes restent allumées ✨";
+    }
+  } else if (reason === "heal") {
+    if (prompt && !prompt.classList.contains("game-prompt--finale")) {
+      prompt.textContent = "La lanterne réchauffe Aluco (+1 plume) ! Continue la balade…";
+    }
+  }
+}
+
+function handleCabinZoomEnd() {
+  const flash = document.getElementById("cabin-flash");
+  if (flash) flash.classList.add("cabin-flash--active");
+}
+
 function handleClueFound(index, isLast) {
   const clue = CLUES[index];
   if (!clue) return;
@@ -1166,7 +1666,7 @@ function handleClueFound(index, isLast) {
   document.getElementById("clue-text").textContent = clue.text;
 
   const btn = document.getElementById("btn-close-clue");
-  btn.textContent = isLast ? "Découvrir le refuge ✨" : "Continuer la balade";
+  btn.textContent = isLast ? "Découvrir le refuge ✨" : "Continuer le vol";
 
   document.getElementById("clue-modal").hidden = false;
 }
@@ -1174,29 +1674,29 @@ function handleClueFound(index, isLast) {
 function handleAllCluesFound() {
   const prompt = document.getElementById("game-prompt");
   if (prompt) {
-    prompt.textContent = "Un refuge vient de s'illuminer au fond des bois… approche-toi !";
+    prompt.textContent = "La brume se lève… un refuge vient de s'illuminer au fond des bois ! Guide Aluco vers sa fenêtre ✨";
     prompt.classList.add("game-prompt--finale");
   }
 }
 
-function handleReachCabin() {
+function handleReachCabin(fromCabin) {
   try {
     localStorage.setItem(STORAGE_KEYS.completed, "1");
   } catch (_) { /* ignore */ }
-  showScreen("reveal");
+  showScreen("reveal", { fromCabin: Boolean(fromCabin), zoomIn: true });
 }
 
 function initGameControls() {
   document.getElementById("btn-start-game").addEventListener("click", () => {
-    showScreen("game");
+    showScreen("game", { zoomFromIntro: true, zoomIn: true });
   });
 
   document.getElementById("btn-skip-returned").addEventListener("click", () => {
-    showScreen("reveal");
+    showScreen("reveal", { zoomIn: true });
   });
 
   document.getElementById("btn-skip-game").addEventListener("click", () => {
-    handleReachCabin();
+    handleReachCabin(false);
   });
 
   document.getElementById("btn-close-clue").addEventListener("click", () => {
@@ -1214,11 +1714,14 @@ function initGameControls() {
   document.getElementById("btn-replay-game").addEventListener("click", () => {
     const prompt = document.getElementById("game-prompt");
     if (prompt) {
-      prompt.textContent = "Approche le renard d'une lanterne dorée pour révéler son indice…";
+      prompt.textContent = "Guide Aluco à travers la brume vers une lanterne dorée pour révéler son indice…";
       prompt.classList.remove("game-prompt--finale");
     }
+    const flash = document.getElementById("cabin-flash");
+    if (flash) flash.classList.remove("cabin-flash--active");
+    handleWarmthChange(3, 3, "silent");
     if (forestGame) forestGame.reset();
-    showScreen("game");
+    showScreen("game", { zoomIn: true });
   });
 
   // Si elle revient plus tard après avoir fini le jeu
@@ -1278,7 +1781,7 @@ function startCountdown() {
 }
 
 /* ============================================================
-   Menu interactif (localStorage + Web3Forms optionnel + WhatsApp)
+   Menu interactif (localStorage + Web3Forms)
    ============================================================ */
 function formatMenuText(data) {
   const lines = [
@@ -1309,7 +1812,6 @@ function initMenu() {
   const receiptStatus = document.getElementById("receipt-status");
   const receiptDetails = document.getElementById("receipt-details");
   const receiptHint = document.getElementById("receipt-hint");
-  const waBtn = document.getElementById("btn-whatsapp");
   const copyBtn = document.getElementById("btn-copy-menu");
   const editBtn = document.getElementById("btn-edit-menu");
   const submitBtn = document.getElementById("btn-submit-menu");
@@ -1381,7 +1883,6 @@ function initMenu() {
     receiptHint.textContent = hintText;
 
     lastSummaryText = formatMenuText(data);
-    waBtn.href = "https://wa.me/?text=" + encodeURIComponent(lastSummaryText);
 
     form.hidden = true;
     receipt.hidden = false;
@@ -1448,10 +1949,14 @@ function initMenu() {
         });
         const json = await res.json();
         if (res.ok && json.success) {
+          data.sent = true;
+          try {
+            localStorage.setItem(STORAGE_KEYS.menu, JSON.stringify(data));
+          } catch (_) { /* ignore */ }
           renderReceipt(
             data,
             "Envoyé à Ivan ✓",
-            "Ta commande a bien été transmise à Ivan ! Tu peux aussi lui envoyer sur WhatsApp ou la modifier quand tu veux.",
+            "Ta commande a bien été transmise à Ivan ! Tu peux modifier tes choix quand tu veux si tu changes d'avis.",
             false
           );
         } else {
@@ -1461,7 +1966,7 @@ function initMenu() {
         renderReceipt(
           data,
           "Enregistré ici ✓",
-          "L'envoi automatique n'a pas pu aboutir : envoie ta commande à Ivan en un clic via WhatsApp ou copie-la juste en dessous !",
+          "L'envoi automatique n'a pas pu aboutir (vérifie ta connexion) : clique sur « Modifier mes choix » pour réessayer, ou copie ta commande ci-dessous.",
           true
         );
       } finally {
@@ -1472,7 +1977,7 @@ function initMenu() {
       renderReceipt(
         data,
         "Enregistré ici ✓",
-        "Ton menu est bien sauvegardé sur cet appareil ! Clique sur le bouton ci-dessous pour le partager à Ivan.",
+        "Ton menu est bien sauvegardé sur cet appareil ! Tu peux copier ta commande ci-dessous.",
         false
       );
     }
@@ -1509,8 +2014,8 @@ function initMenu() {
         hydrateForm(saved);
         renderReceipt(
           saved,
-          "Enregistré ici ✓",
-          "Voici ta dernière commande sauvegardée. Tu peux la modifier ou la renvoyer à Ivan quand tu veux !",
+          saved.sent ? "Envoyé à Ivan ✓" : "Enregistré ici ✓",
+          "Voici ta dernière commande sauvegardée. Tu peux la modifier et la renvoyer à Ivan quand tu veux !",
           false
         );
       }

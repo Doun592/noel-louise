@@ -17,6 +17,7 @@
   <!-- Neige ambiante en arrière-plan -->
   <canvas id="snow-bg" aria-hidden="true"></canvas>
   <div class="aurora-glow" aria-hidden="true"></div>
+  <div id="cabin-flash" class="cabin-flash" aria-hidden="true"></div>
 
   <main class="app-shell">
     <!-- ==================== ÉCRAN 1 : ACCUEIL ==================== -->
@@ -44,15 +45,15 @@
 
         <div class="intro-note">
           <p>
-            J'ai caché <strong>4 lanternes-indices</strong> dans une petite forêt d'hiver.
-            Guide le renard pour les retrouver et découvrir ce que je t'ai réservé.
+            J'ai caché <strong>4 lanternes-indices</strong> dans une forêt d'hiver brumeuse.
+            Guide <strong>Aluco</strong> entre les sapins, évite les rafales de givre et retrouve-les pour découvrir ce que je t'ai réservé.
           </p>
         </div>
 
         <div class="intro-actions">
           <button id="btn-start-game" type="button" class="btn btn--primary btn--lg">
             <span>Commencer la balade</span>
-            <span aria-hidden="true">🦊</span>
+            <span aria-hidden="true">🦉</span>
           </button>
           <button id="btn-skip-returned" type="button" class="btn btn--ghost" hidden>
             Revoir mon pass &amp; mon menu →
@@ -67,26 +68,33 @@
         <header class="game-hud">
           <div class="game-hud__title">
             <h2 id="game-title" class="hud-heading">Le Sentier des Lanternes</h2>
-            <p class="hud-sub">Retrouve les 4 lanternes illuminées</p>
+            <p class="hud-sub">Guide Aluco vers les 4 lanternes</p>
           </div>
-          <div class="lantern-progress" aria-live="polite" aria-label="Lanternes trouvées">
-            <span class="lantern-pip" data-pip="0" aria-hidden="true"></span>
-            <span class="lantern-pip" data-pip="1" aria-hidden="true"></span>
-            <span class="lantern-pip" data-pip="2" aria-hidden="true"></span>
-            <span class="lantern-pip" data-pip="3" aria-hidden="true"></span>
-            <span id="lantern-count" class="lantern-count">0 / 4</span>
+          <div class="hud-status">
+            <div class="warmth-meter" aria-live="polite" aria-label="Chaleur d'Aluco">
+              <span class="feather-pip" data-feather="0" aria-hidden="true">🪶</span>
+              <span class="feather-pip" data-feather="1" aria-hidden="true">🪶</span>
+              <span class="feather-pip" data-feather="2" aria-hidden="true">🪶</span>
+            </div>
+            <div class="lantern-progress" aria-live="polite" aria-label="Lanternes trouvées">
+              <span class="lantern-pip" data-pip="0" aria-hidden="true"></span>
+              <span class="lantern-pip" data-pip="1" aria-hidden="true"></span>
+              <span class="lantern-pip" data-pip="2" aria-hidden="true"></span>
+              <span class="lantern-pip" data-pip="3" aria-hidden="true"></span>
+              <span id="lantern-count" class="lantern-count">0 / 4</span>
+            </div>
           </div>
         </header>
 
         <div class="canvas-frame">
-          <canvas id="game-canvas" width="700" height="460" aria-label="Forêt enneigée interactive où tu guides un petit renard vers les lanternes"></canvas>
+          <canvas id="game-canvas" width="700" height="460" aria-label="Forêt enneigée interactive où tu guides la chouette Aluco vers les lanternes"></canvas>
           <div id="game-hint-pill" class="hint-pill" aria-hidden="true">
-            Glisse ton doigt ou clique pour guider le renard vers les lanternes ✨
+            Glisse ton doigt ou clique pour faire voler Aluco ✨ Évite les tourbillons de givre !
           </div>
         </div>
 
         <div id="game-prompt" class="game-prompt" aria-live="polite">
-          Approche le renard d'une lanterne dorée pour révéler son indice…
+          Guide Aluco à travers la brume vers une lanterne dorée pour révéler son indice…
         </div>
 
         <div class="game-footer">
@@ -246,7 +254,7 @@
                   <span class="dish-card__inner">
                     <span class="dish-emoji" aria-hidden="true">🍝</span>
                     <span class="dish-name">Pâtes au saumon</span>
-                    <span class="dish-desc">Crémeuses &amp; réconfortantes</span>
+                    <span class="dish-desc">Pour ne pas changer de l'habitude</span>
                   </span>
                 </label>
 
@@ -275,16 +283,12 @@
                   <span>🥨 Planche apéro</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Vin blanc">
-                  <span>🥂 Vin blanc</span>
+                  <input type="checkbox" name="drinks" value="Jus de pomme chaud">
+                  <span>🍎 Jus de pomme chaud</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Vin rouge">
-                  <span>🍷 Vin rouge</span>
-                </label>
-                <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Bière spéciale">
-                  <span>🍺 Bière spéciale</span>
+                  <input type="checkbox" name="drinks" value="Cocktail sans alcool">
+                  <span>🫧 Cocktail sans alcool</span>
                 </label>
                 <label class="pill-option">
                   <input type="checkbox" name="drinks" value="Chocolat chaud & guimauves">
@@ -295,8 +299,8 @@
                   <span>🍵 Infusion d'hiver</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Soft / Sans alcool">
-                  <span>🥤 Soft / Sans alcool</span>
+                  <input type="checkbox" name="drinks" value="Soft">
+                  <span>🥤 Soft</span>
                 </label>
               </div>
             </fieldset>
@@ -314,8 +318,12 @@
                   <span>🥞 Crêpes</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="desserts" value="Tiramisu">
-                  <span>🍰 Tiramisu</span>
+                  <input type="checkbox" name="desserts" value="Cookies">
+                  <span>🍪 Cookies</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="desserts" value="Crumble">
+                  <span>🥧 Crumble</span>
                 </label>
                 <label class="pill-option">
                   <input type="checkbox" name="desserts" value="Surprise du chef ✨">
@@ -346,9 +354,6 @@
             <dl id="receipt-details" class="receipt-details"></dl>
             <p id="receipt-hint" class="receipt-hint"></p>
             <div class="receipt-actions">
-              <a id="btn-whatsapp" class="btn btn--primary btn--full" target="_blank" rel="noopener noreferrer" href="#">
-                Envoyer à Ivan sur WhatsApp
-              </a>
               <div class="receipt-actions__row">
                 <button id="btn-copy-menu" type="button" class="btn btn--secondary">
                   Copier ma commande
@@ -398,7 +403,7 @@
               <label class="check-item check-item--warm">
                 <input type="checkbox" data-pack="ivan" checked>
                 <span class="check-box" aria-hidden="true"></span>
-                <span>💛 Tout le reste (repas, apéro, bougies…) : Ivan s'en occupe !</span>
+                <span>💛 Tout le reste je m'en occupe !</span>
               </label>
             </li>
           </ul>
@@ -406,9 +411,9 @@
 
         <!-- Pied de page -->
         <footer class="reveal-footer">
-          <p class="footer-signoff">Joyeux Noël ma Louloute <span aria-hidden="true">❤️</span> — Ivan</p>
+          <p class="footer-signoff">Joyeux Noël ma Louloute <span aria-hidden="true">❤️</span> — Ton amoureux</p>
           <button id="btn-replay-game" type="button" class="btn btn--ghost">
-            Rejouer la balade dans la forêt 🦊
+            Rejouer le vol d'Aluco 🦉
           </button>
         </footer>
       </div>
