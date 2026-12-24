@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#071426">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Joyeux Noël Louloute ✨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Neige ambiante en arrière-plan -->
+  <canvas id="snow-bg" aria-hidden="true"></canvas>
+  <div class="aurora-glow" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <!-- ==================== ÉCRAN 1 : ACCUEIL ==================== -->
+    <section id="screen-intro" class="screen screen--active" aria-labelledby="intro-title">
+      <div class="intro-card glass-card">
+        <div class="star-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+            <circle cx="32" cy="32" r="28" stroke="rgba(186, 230, 253, 0.22)" stroke-width="1"/>
+            <path d="M32 10L36.2 26.2L52 32L36.2 37.8L32 54L27.8 37.8L12 32L27.8 26.2L32 10Z" fill="url(#starGrad)"/>
+            <circle cx="48" cy="18" r="2" fill="#bae6fd" opacity="0.8"/>
+            <circle cx="16" cy="46" r="1.6" fill="#fde68a" opacity="0.75"/>
+            <defs>
+              <linearGradient id="starGrad" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#fef3c7"/>
+                <stop offset="0.55" stop-color="#fbbf24"/>
+                <stop offset="1" stop-color="#f59e0b"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <p class="eyebrow">25 décembre 2026 · De la part d'Ivan</p>
+        <h1 id="intro-title" class="display-title">Joyeux Noël,<br>Louloute <span aria-hidden="true">✨</span></h1>
+        <p class="intro-subtitle">Cette année, ton cadeau ne rentre pas sous le sapin…</p>
+
+        <div class="intro-note">
+          <p>
+            J'ai caché <strong>4 lanternes-indices</strong> dans une petite forêt d'hiver.
+            Guide le renard pour les retrouver et découvrir ce que je t'ai réservé.
+          </p>
+        </div>
+
+        <div class="intro-actions">
+          <button id="btn-start-game" type="button" class="btn btn--primary btn--lg">
+            <span>Commencer la balade</span>
+            <span aria-hidden="true">🦊</span>
+          </button>
+          <button id="btn-skip-returned" type="button" class="btn btn--ghost" hidden>
+            Revoir mon pass &amp; mon menu →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ÉCRAN 2 : LE SENTIER DES LANTERNES ==================== -->
+    <section id="screen-game" class="screen" aria-labelledby="game-title">
+      <div class="game-layout">
+        <header class="game-hud">
+          <div class="game-hud__title">
+            <h2 id="game-title" class="hud-heading">Le Sentier des Lanternes</h2>
+            <p class="hud-sub">Retrouve les 4 lanternes illuminées</p>
+          </div>
+          <div class="lantern-progress" aria-live="polite" aria-label="Lanternes trouvées">
+            <span class="lantern-pip" data-pip="0" aria-hidden="true"></span>
+            <span class="lantern-pip" data-pip="1" aria-hidden="true"></span>
+            <span class="lantern-pip" data-pip="2" aria-hidden="true"></span>
+            <span class="lantern-pip" data-pip="3" aria-hidden="true"></span>
+            <span id="lantern-count" class="lantern-count">0 / 4</span>
+          </div>
+        </header>
+
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="700" height="460" aria-label="Forêt enneigée interactive où tu guides un petit renard vers les lanternes"></canvas>
+          <div id="game-hint-pill" class="hint-pill" aria-hidden="true">
+            Glisse ton doigt ou clique pour guider le renard vers les lanternes ✨
+          </div>
+        </div>
+
+        <div id="game-prompt" class="game-prompt" aria-live="polite">
+          Approche le renard d'une lanterne dorée pour révéler son indice…
+        </div>
+
+        <div class="game-footer">
+          <button id="btn-skip-game" type="button" class="link-subtle">Passer le jeu</button>
+        </div>
+      </div>
+
+      <!-- Modale d'indice -->
+      <div id="clue-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clue-title" hidden>
+        <div class="modal-card glass-card">
+          <span id="clue-badge" class="clue-badge">Indice 1 / 4</span>
+          <div id="clue-icon" class="clue-icon" aria-hidden="true">📵</div>
+          <h3 id="clue-title" class="clue-title">Déconnexion totale</h3>
+          <p id="clue-text" class="clue-text"></p>
+          <button id="btn-close-clue" type="button" class="btn btn--primary">
+            Continuer la balade
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ÉCRAN 3 : RÉVÉLATION & PASS ==================== -->
+    <section id="screen-reveal" class="screen" aria-labelledby="reveal-title">
+      <div class="reveal-container">
+        <!-- Pass Officiel Confirmé -->
+        <article class="pass-card">
+          <div class="pass-card__top">
+            <span class="status-pill">
+              <span class="status-dot" aria-hidden="true"></span>
+              RÉSERVATION CONFIRMÉE
+            </span>
+            <span class="pass-code">PASS N° 0902-27</span>
+          </div>
+
+          <h1 id="reveal-title" class="display-title reveal-title">
+            Une escapade secrète<br>rien que pour nous deux
+          </h1>
+          <p class="reveal-subtitle">
+            Pour Louise &amp; Ivan — Destination classée <strong>Top Secret</strong> jusqu'au départ <span aria-hidden="true">🤫</span>
+          </p>
+
+          <div class="pass-divider" aria-hidden="true">
+            <span class="pass-notch pass-notch--left"></span>
+            <span class="pass-dashes"></span>
+            <span class="pass-notch pass-notch--right"></span>
+          </div>
+
+          <ul class="pass-badges">
+            <li>
+              <span class="badge-icon" aria-hidden="true">📅</span>
+              <span><strong>9 → 10 février 2027</strong></span>
+            </li>
+            <li>
+              <span class="badge-icon" aria-hidden="true">📍</span>
+              <span>Lieu exact : <strong>Mystère</strong> (~1h de route)</span>
+            </li>
+            <li>
+              <span class="badge-icon" aria-hidden="true">🌲</span>
+              <span>Isolé dans les bois · Poêle à bois · Zéro Wi-Fi</span>
+            </li>
+          </ul>
+        </article>
+
+        <!-- Compte à rebours -->
+        <section class="section-block" aria-labelledby="countdown-heading">
+          <h2 id="countdown-heading" class="section-heading">On part dans…</h2>
+          <div id="countdown-grid" class="countdown-grid" role="timer" aria-live="off">
+            <div class="countdown-tile glass-card">
+              <span id="cd-days" class="cd-num">--</span>
+              <span class="cd-label">Jours</span>
+            </div>
+            <div class="countdown-tile glass-card">
+              <span id="cd-hours" class="cd-num">--</span>
+              <span class="cd-label">Heures</span>
+            </div>
+            <div class="countdown-tile glass-card">
+              <span id="cd-minutes" class="cd-num">--</span>
+              <span class="cd-label">Minutes</span>
+            </div>
+            <div class="countdown-tile glass-card">
+              <span id="cd-seconds" class="cd-num">--</span>
+              <span class="cd-label">Secondes</span>
+            </div>
+          </div>
+          <p id="countdown-caption" class="section-caption">Départ prévu le mardi 9 février 2027 au matin</p>
+        </section>
+
+        <!-- Programme sans spoiler -->
+        <section class="section-block glass-card panel-pad" aria-labelledby="program-heading">
+          <h2 id="program-heading" class="section-heading">Le programme <span class="heading-muted">(sans rien spoiler)</span></h2>
+          <ol class="timeline">
+            <li class="timeline-item">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <div class="timeline-content">
+                <span class="timeline-time">Mardi 9 fév. · Matin</span>
+                <h3 class="timeline-title">Départ &amp; escapade découverte</h3>
+                <p>On part le matin explorer une jolie ville mystère, se balader et profiter tranquillement avant de disparaître dans la nature.</p>
+              </div>
+            </li>
+            <li class="timeline-item">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <div class="timeline-content">
+                <span class="timeline-time">15h00</span>
+                <h3 class="timeline-title">Le sentier secret</h3>
+                <p>On gare la voiture, on suit un petit chemin dans les bois… et tu découvres enfin notre refuge isolé rien que pour nous.</p>
+              </div>
+            </li>
+            <li class="timeline-item">
+              <span class="timeline-dot timeline-dot--gold" aria-hidden="true"></span>
+              <div class="timeline-content">
+                <span class="timeline-time">Fin d'aprèm &amp; soirée</span>
+                <h3 class="timeline-title">Apéro &amp; dîner au coin du feu</h3>
+                <p>On allume le poêle à bois, on s'installe bien au chaud, et je te prépare le dîner que tu auras choisi juste en dessous.</p>
+              </div>
+            </li>
+            <li class="timeline-item">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <div class="timeline-content">
+                <span class="timeline-time">Mercredi 10 fév. · Matin</span>
+                <h3 class="timeline-title">Réveil tout doux dans les arbres</h3>
+                <p>Petit-déjeuner bien au chaud au calme absolu, puis retour tranquille (on calera l'heure ensemble).</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <!-- Menu interactif -->
+        <section class="section-block glass-card panel-pad" aria-labelledby="menu-heading">
+          <h2 id="menu-heading" class="section-heading">Chef Ivan prend ta commande <span aria-hidden="true">👨‍🍳</span></h2>
+          <p class="section-intro">Compose ton dîner idéal au coin du feu — je m'occupe de tout prévoir !</p>
+
+          <form id="menu-form" novalidate>
+            <!-- Plat principal -->
+            <fieldset class="menu-group">
+              <legend class="menu-legend">Plat principal <span class="req-tag">au choix</span></legend>
+              <div class="dish-grid">
+                <label class="dish-card">
+                  <input type="radio" name="dish" value="Raclette à la bougie" checked>
+                  <span class="dish-card__inner">
+                    <span class="dish-emoji" aria-hidden="true">🧀</span>
+                    <span class="dish-name">Raclette à la bougie</span>
+                    <span class="dish-desc">Fromage fondant, charcuterie &amp; pommes de terre</span>
+                  </span>
+                </label>
+
+                <label class="dish-card">
+                  <input type="radio" name="dish" value="Fondue savoyarde">
+                  <span class="dish-card__inner">
+                    <span class="dish-emoji" aria-hidden="true">🫕</span>
+                    <span class="dish-name">Fondue savoyarde</span>
+                    <span class="dish-desc">Chaude, généreuse &amp; pain croustillant</span>
+                  </span>
+                </label>
+
+                <label class="dish-card">
+                  <input type="radio" name="dish" value="Pâtes au saumon">
+                  <span class="dish-card__inner">
+                    <span class="dish-emoji" aria-hidden="true">🍝</span>
+                    <span class="dish-name">Pâtes au saumon</span>
+                    <span class="dish-desc">Crémeuses &amp; réconfortantes</span>
+                  </span>
+                </label>
+
+                <label class="dish-card">
+                  <input type="radio" name="dish" value="__custom__">
+                  <span class="dish-card__inner">
+                    <span class="dish-emoji" aria-hidden="true">✨</span>
+                    <span class="dish-name">Mon envie perso…</span>
+                    <span class="dish-desc">Dis-moi ce qui te ferait rêver !</span>
+                  </span>
+                </label>
+              </div>
+
+              <div id="custom-dish-wrap" class="custom-dish-wrap" hidden>
+                <label for="custom-dish" class="field-label">Ton plat de rêve :</label>
+                <input id="custom-dish" type="text" class="text-input" placeholder="Ex. tartiflette, tapas d'hiver, ramen..." maxlength="120">
+              </div>
+            </fieldset>
+
+            <!-- Apéro & boissons -->
+            <fieldset class="menu-group">
+              <legend class="menu-legend">Apéro &amp; boissons <span class="opt-tag">plusieurs choix possibles</span></legend>
+              <div class="pill-grid">
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Planche apéro">
+                  <span>🥨 Planche apéro</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Vin blanc">
+                  <span>🥂 Vin blanc</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Vin rouge">
+                  <span>🍷 Vin rouge</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Bière spéciale">
+                  <span>🍺 Bière spéciale</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Chocolat chaud & guimauves">
+                  <span>☕ Chocolat chaud &amp; guimauves</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Infusion d'hiver">
+                  <span>🍵 Infusion d'hiver</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="drinks" value="Soft / Sans alcool">
+                  <span>🥤 Soft / Sans alcool</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <!-- Touche sucrée -->
+            <fieldset class="menu-group">
+              <legend class="menu-legend">Petite touche sucrée <span class="opt-tag">optionnel</span></legend>
+              <div class="pill-grid">
+                <label class="pill-option">
+                  <input type="checkbox" name="desserts" value="Fondant au chocolat">
+                  <span>🍫 Fondant au chocolat</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="desserts" value="Crêpes">
+                  <span>🥞 Crêpes</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="desserts" value="Tiramisu">
+                  <span>🍰 Tiramisu</span>
+                </label>
+                <label class="pill-option">
+                  <input type="checkbox" name="desserts" value="Surprise du chef ✨">
+                  <span>✨ Surprise du chef</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <!-- Note libre -->
+            <div class="menu-group">
+              <label for="menu-note" class="menu-legend" style="display:block;">Un petit mot ou une envie en plus ?</label>
+              <textarea id="menu-note" class="text-input text-area" rows="3" placeholder="Allergie, playlist, jeu de société, envie spéciale..." maxlength="400"></textarea>
+            </div>
+
+            <p id="menu-error" class="form-error" role="alert" hidden></p>
+
+            <button id="btn-submit-menu" type="submit" class="btn btn--primary btn--full">
+              Valider mon menu ✨
+            </button>
+          </form>
+
+          <!-- Ticket de confirmation -->
+          <div id="menu-receipt" class="receipt-box" hidden>
+            <div class="receipt-head">
+              <span class="receipt-tag">🧾 BON DE COMMANDE</span>
+              <span id="receipt-status" class="receipt-status">Enregistré ✓</span>
+            </div>
+            <dl id="receipt-details" class="receipt-details"></dl>
+            <p id="receipt-hint" class="receipt-hint"></p>
+            <div class="receipt-actions">
+              <a id="btn-whatsapp" class="btn btn--primary btn--full" target="_blank" rel="noopener noreferrer" href="#">
+                Envoyer à Ivan sur WhatsApp
+              </a>
+              <div class="receipt-actions__row">
+                <button id="btn-copy-menu" type="button" class="btn btn--secondary">
+                  Copier ma commande
+                </button>
+                <button id="btn-edit-menu" type="button" class="btn btn--ghost">
+                  Modifier mes choix
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Mini-Valise Mystère -->
+        <section class="section-block glass-card panel-pad" aria-labelledby="packing-heading">
+          <h2 id="packing-heading" class="section-heading">Mini-Valise Mystère <span aria-hidden="true">🎒</span></h2>
+          <p class="section-intro">Juste l'essentiel pour survivre au grand calme (coche ce que tu as déjà repéré) :</p>
+          <ul class="checklist" id="packing-list">
+            <li>
+              <label class="check-item">
+                <input type="checkbox" data-pack="socks">
+                <span class="check-box" aria-hidden="true"></span>
+                <span>🧦 Tes plus grosses chaussettes cocooning</span>
+              </label>
+            </li>
+            <li>
+              <label class="check-item">
+                <input type="checkbox" data-pack="shoes">
+                <span class="check-box" aria-hidden="true"></span>
+                <span>🥾 De bonnes chaussures (petit sentier en forêt !)</span>
+              </label>
+            </li>
+            <li>
+              <label class="check-item">
+                <input type="checkbox" data-pack="sweater">
+                <span class="check-box" aria-hidden="true"></span>
+                <span>🧥 Un pull bien chaud &amp; un bonnet</span>
+              </label>
+            </li>
+            <li>
+              <label class="check-item">
+                <input type="checkbox" data-pack="offline">
+                <span class="check-box" aria-hidden="true"></span>
+                <span>📵 Envie de couper du monde (zéro Wi-Fi !)</span>
+              </label>
+            </li>
+            <li>
+              <label class="check-item check-item--warm">
+                <input type="checkbox" data-pack="ivan" checked>
+                <span class="check-box" aria-hidden="true"></span>
+                <span>💛 Tout le reste (repas, apéro, bougies…) : Ivan s'en occupe !</span>
+              </label>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Pied de page -->
+        <footer class="reveal-footer">
+          <p class="footer-signoff">Joyeux Noël ma Louloute <span aria-hidden="true">❤️</span> — Ivan</p>
+          <button id="btn-replay-game" type="button" class="btn btn--ghost">
+            Rejouer la balade dans la forêt 🦊
+          </button>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
