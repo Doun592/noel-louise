@@ -5,7 +5,7 @@
 // pour recevoir le menu de Louise directement par e-mail.
 const WEB3FORMS_ACCESS_KEY = "6ef8a2a8-1e75-4180-93b0-364dd21409d7";
 
-const DEPARTURE_ISO = "2027-02-09T09:30:00+01:00";
+const DEPARTURE_ISO = "2027-02-09T10:00:00+01:00";
 
 const STORAGE_KEYS = {
   completed: "noel_louise_done_v1",
@@ -17,7 +17,7 @@ const CLUES = [
   {
     icon: "📵",
     title: "Déconnexion totale",
-    text: "Zéro voisin, zéro télé, zéro Wi-Fi… juste la forêt, le silence de l'hiver et nous deux."
+    text: "Pas de voisin, de télé ni de Wi-Fi… juste la forêt, le silence et nous deux."
   },
   {
     icon: "🔥",
@@ -26,8 +26,8 @@ const CLUES = [
   },
   {
     icon: "🧭",
-    title: "Escapade dès le matin",
-    text: "À environ 1h de chez nous : on part le matin découvrir une jolie ville mystère avant de rejoindre les bois à 15h."
+    title: "À 1h de chez nous",
+    text: "Mais où est-ce que ça peut bien être ?"
   },
   {
     icon: "📅",
@@ -235,7 +235,9 @@ class ForestGame {
     this.timeSinceClue = 0;
 
     this.target = { x: 0.50, y: 0.87 };
+    this.controlMode = "idle";
     this.pointerActive = false;
+    this.pointerDownTime = 0;
     this.hasInteracted = false;
     this.ripples = [];
     this.featherTrails = [];
@@ -251,11 +253,12 @@ class ForestGame {
       { x: 0.78, y: 0.33, found: false, pop: 0 }
     ];
 
-    // 3 tourbillons de givre patrouillant sur des trajectoires lisibles et équitables
+    // 4 tourbillons de givre patrouillant sur des trajectoires lisibles et équitables
     this.gusts = [
       { cx: 0.50, cy: 0.67, rx: 0.13, ry: 0.025, speed: 1.25, phase: 0, r: 0.042, x: 0.50, y: 0.67, active: true, angle: 0 },
       { cx: 0.25, cy: 0.53, rx: 0.075, ry: 0.06, speed: 1.45, phase: 2.1, r: 0.040, x: 0.25, y: 0.53, active: true, angle: 1.2 },
-      { cx: 0.74, cy: 0.49, rx: 0.075, ry: 0.07, speed: 1.35, phase: 4.2, r: 0.040, x: 0.74, y: 0.49, active: true, angle: 2.4 }
+      { cx: 0.74, cy: 0.49, rx: 0.075, ry: 0.07, speed: 1.35, phase: 4.2, r: 0.040, x: 0.74, y: 0.49, active: true, angle: 2.4 },
+      { cx: 0.50, cy: 0.39, rx: 0.13, ry: 0.03, speed: 1.30, phase: 3.1, r: 0.040, x: 0.50, y: 0.39, active: true, angle: 3.6 }
     ];
 
     this.cabin = { x: 0.50, y: 0.21, revealed: false, alpha: 0, reached: false };
@@ -341,6 +344,8 @@ class ForestGame {
       if (this.paused || this.cabin.reached) return;
       e.preventDefault();
       this.pointerActive = true;
+      this.controlMode = "pointer";
+      this.pointerDownTime = performance.now();
       if (this.canvas.setPointerCapture) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       }
@@ -354,6 +359,10 @@ class ForestGame {
     });
 
     const endPointer = () => {
+      if (this.pointerActive && performance.now() - this.pointerDownTime > 220) {
+        this.target.x = Math.max(0.08, Math.min(0.92, this.owl.x + this.owl.vx * 0.06));
+        this.target.y = Math.max(0.20, Math.min(0.91, this.owl.y + this.owl.vy * 0.06));
+      }
       this.pointerActive = false;
     };
     this.canvas.addEventListener("pointerup", endPointer);
@@ -366,6 +375,8 @@ class ForestGame {
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "z", "q"].includes(k)) {
         e.preventDefault();
         this.keys.add(k);
+        this.controlMode = "keys";
+        this.pointerActive = false;
         if (!this.hasInteracted) {
           this.hasInteracted = true;
           const hint = document.getElementById("game-hint-pill");
@@ -421,6 +432,9 @@ class ForestGame {
     this.fogOpacity = 1;
     this.timeSinceClue = 0;
     this.target = { x: 0.50, y: 0.87 };
+    this.controlMode = "idle";
+    this.pointerActive = false;
+    this.pointerDownTime = 0;
     this.ripples = [];
     this.featherTrails = [];
     this.particles = [];
@@ -533,15 +547,8 @@ class ForestGame {
       if (tr.age > 1.8) this.featherTrails.splice(i, 1);
     }
 
-    // Secousse courte lors d'une rafale
-    if (this.shakeTimer > 0) {
-      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-    }
-
-    // Clignotement doux d'invulnérabilité
-    if (this.owl.invulnTimer > 0) {
-      this.owl.invulnTimer = Math.max(0, this.owl.invulnTimer - dt);
-    }
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.owl.invulnTimer > 0) this.owl.invulnTimer = Math.max(0, this.owl.invulnTimer - dt);
 
     // Étincelles
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
@@ -599,7 +606,6 @@ class ForestGame {
     if (this.cabin.reached) {
       this.finishTimer += dt;
       this.owl.wingPhase += dt * 11;
-      // Aluco glisse doucement vers la fenêtre illuminée
       this.owl.x += (this.cabin.x - this.owl.x) * Math.min(1, dt * 4.5);
       this.owl.y += (this.cabin.y - 0.02 - this.owl.y) * Math.min(1, dt * 4.5);
       this.owl.bank *= Math.max(0, 1 - dt * 8);
@@ -629,32 +635,8 @@ class ForestGame {
     if (this.keys.has("arrowup") || this.keys.has("w") || this.keys.has("z")) ky -= 1;
     if (this.keys.has("arrowdown") || this.keys.has("s")) ky += 1;
 
-    if (kx !== 0 || ky !== 0) {
-      const mag = Math.hypot(kx, ky);
-      this.target.x = Math.max(0.08, Math.min(0.92, this.owl.x + (kx / mag) * 0.14));
-      this.target.y = Math.max(0.20, Math.min(0.91, this.owl.y + (ky / mag) * 0.14));
-    }
-
-    // Vol fluide vers la cible
-    const dx = this.target.x - this.owl.x;
-    const dy = this.target.y - this.owl.y;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist > 0.006) {
-      const maxSpeed = 0.27;
-      const desiredSpeed = Math.min(maxSpeed, dist * 3.8);
-      const tx = (dx / dist) * desiredSpeed;
-      const ty = (dy / dist) * desiredSpeed;
-      this.owl.vx += (tx - this.owl.vx) * Math.min(1, dt * 9.5);
-      this.owl.vy += (ty - this.owl.vy) * Math.min(1, dt * 9.5);
-      this.owl.moving = true;
-      if (Math.abs(this.owl.vx) > 0.015) {
-        this.owl.facing = this.owl.vx > 0 ? 1 : -1;
-      }
-      this.owl.wingPhase += dt * 13.5;
-      const targetBank = Math.max(-0.24, Math.min(0.24, this.owl.vx * 0.95));
-      this.owl.bank += (targetBank - this.owl.bank) * Math.min(1, dt * 8);
-
+    const maxSpeed = 0.27;
+    const emitTrail = () => {
       this.trailTimer += dt;
       if (this.trailTimer > 0.085) {
         this.trailTimer = 0;
@@ -667,12 +649,58 @@ class ForestGame {
           gold: Math.random() > 0.42
         });
       }
-    } else {
-      this.owl.vx *= Math.max(0, 1 - dt * 10);
-      this.owl.vy *= Math.max(0, 1 - dt * 10);
+    };
+
+    if (kx !== 0 || ky !== 0) {
+      this.controlMode = "keys";
+      const mag = Math.hypot(kx, ky);
+      const tx = (kx / mag) * maxSpeed;
+      const ty = (ky / mag) * maxSpeed;
+      this.owl.vx += (tx - this.owl.vx) * Math.min(1, dt * 16);
+      this.owl.vy += (ty - this.owl.vy) * Math.min(1, dt * 16);
+      this.target.x = this.owl.x;
+      this.target.y = this.owl.y;
+      this.owl.moving = true;
+      if (Math.abs(this.owl.vx) > 0.015) this.owl.facing = this.owl.vx > 0 ? 1 : -1;
+      this.owl.wingPhase += dt * 13.5;
+      const targetBank = Math.max(-0.24, Math.min(0.24, this.owl.vx * 0.95));
+      this.owl.bank += (targetBank - this.owl.bank) * Math.min(1, dt * 8);
+      emitTrail();
+    } else if (this.controlMode === "keys") {
+      this.target.x = this.owl.x;
+      this.target.y = this.owl.y;
+      const brake = Math.max(0, 1 - dt * 22);
+      this.owl.vx *= brake;
+      this.owl.vy *= brake;
+      if (Math.abs(this.owl.vx) < 0.006) this.owl.vx = 0;
+      if (Math.abs(this.owl.vy) < 0.006) this.owl.vy = 0;
       this.owl.moving = false;
       this.owl.wingPhase += dt * 5.8;
-      this.owl.bank *= Math.max(0, 1 - dt * 7);
+      this.owl.bank *= Math.max(0, 1 - dt * 12);
+    } else {
+      const dx = this.target.x - this.owl.x;
+      const dy = this.target.y - this.owl.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 0.006) {
+        const desiredSpeed = Math.min(maxSpeed, dist * 3.8);
+        const tx = (dx / dist) * desiredSpeed;
+        const ty = (dy / dist) * desiredSpeed;
+        this.owl.vx += (tx - this.owl.vx) * Math.min(1, dt * 9.5);
+        this.owl.vy += (ty - this.owl.vy) * Math.min(1, dt * 9.5);
+        this.owl.moving = true;
+        if (Math.abs(this.owl.vx) > 0.015) this.owl.facing = this.owl.vx > 0 ? 1 : -1;
+        this.owl.wingPhase += dt * 13.5;
+        const targetBank = Math.max(-0.24, Math.min(0.24, this.owl.vx * 0.95));
+        this.owl.bank += (targetBank - this.owl.bank) * Math.min(1, dt * 8);
+        emitTrail();
+      } else {
+        this.owl.vx *= Math.max(0, 1 - dt * 10);
+        this.owl.vy *= Math.max(0, 1 - dt * 10);
+        this.owl.moving = false;
+        this.owl.wingPhase += dt * 5.8;
+        this.owl.bank *= Math.max(0, 1 - dt * 7);
+      }
     }
 
     this.owl.x = Math.max(0.08, Math.min(0.92, this.owl.x + this.owl.vx * dt));
@@ -710,7 +738,6 @@ class ForestGame {
           this.shakeTimer = 0.28;
           this.spawnBurst(this.owl.x, this.owl.y, 18, "#7dd3fc");
 
-          // Légère poussée de recul hors de la rafale
           const px = gd > 0.001 ? gx / gd : 0;
           const py = gd > 0.001 ? gy / gd : 1;
           this.owl.vx = px * 0.28;
@@ -738,7 +765,7 @@ class ForestGame {
       }
     }
 
-    // Collision avec les 4 lanternes
+    // Collision avec les 4 lanternes (indices toujours dans l'ordre 1/4 -> 4/4)
     for (let i = 0; i < this.lanterns.length; i += 1) {
       const l = this.lanterns[i];
       if (l.found) continue;
@@ -756,7 +783,7 @@ class ForestGame {
         const count = this.lanterns.filter((item) => item.found).length;
         this.cb.onProgress(count, this.lanterns.length);
         this.paused = true;
-        this.cb.onClueFound(i, count === this.lanterns.length);
+        this.cb.onClueFound(count - 1, count === this.lanterns.length);
         break;
       }
     }
@@ -895,7 +922,6 @@ class ForestGame {
     ctx.quadraticCurveTo(w * 0.70, h * 0.44, w * 0.77, h * 0.35);
     ctx.stroke();
 
-    // Chemin lumineux vers le refuge quand les 4 indices sont trouvés
     if (this.cabin.revealed) {
       ctx.save();
       ctx.globalAlpha = this.cabin.alpha;
@@ -935,7 +961,7 @@ class ForestGame {
       ctx.stroke();
     }
 
-    // 6. Éléments triés par profondeur (Y) : arbres, cabane, lanternes, tourbillons, Aluco
+    // 6. Éléments triés par profondeur (Y)
     const drawList = [];
 
     for (let i = 0; i < this.trees.length; i += 1) {
@@ -1026,7 +1052,7 @@ class ForestGame {
       }
     }
 
-    ctx.restore(); // Fin de la transformation caméra (secousse + zoom)
+    ctx.restore();
 
     // 9. Lueur dorée grandissante pendant le zoom dans le refuge
     if (this.cabin.reached && zoomT > 0.45) {
@@ -1039,7 +1065,7 @@ class ForestGame {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 10. Léger vignettage nocturne pour l'ambiance cosy
+    // 10. Léger vignettage nocturne
     const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
     vig.addColorStop(0, "rgba(7, 20, 38, 0)");
     vig.addColorStop(1, "rgba(5, 14, 28, 0.36)");
@@ -1070,10 +1096,8 @@ class ForestGame {
       fctx.fill();
     };
 
-    // Grand halo chaleureux autour d'Aluco
     cutHole(this.owl.x * w, this.owl.y * h, minDim * 0.25, 1);
 
-    // Lanternes : grand halo permanent si trouvée, lueur pulsante discrète sinon
     for (let i = 0; i < this.lanterns.length; i += 1) {
       const l = this.lanterns[i];
       if (l.found) {
@@ -1084,7 +1108,6 @@ class ForestGame {
       }
     }
 
-    // Tourbillons légèrement visibles pour qu'ils restent lisibles et équitables
     for (let i = 0; i < this.gusts.length; i += 1) {
       const g = this.gusts[i];
       if (g.active) {
@@ -1092,7 +1115,6 @@ class ForestGame {
       }
     }
 
-    // Cabane révélée
     if (this.cabin.revealed) {
       cutHole(this.cabin.x * w, this.cabin.y * h, minDim * 0.24, 1);
     }
@@ -1161,19 +1183,16 @@ class ForestGame {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
-    // Ombre douce au sol
     ctx.fillStyle = "rgba(18, 42, 74, 0.24)";
     ctx.beginPath();
     ctx.ellipse(0, 14, 26, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Tronc
     ctx.fillStyle = "#3b2c25";
     ctx.beginPath();
     ctx.roundRect(-5, 0, 10, 16, 3);
     ctx.fill();
 
-    // 3 étages de sapin stylisés (illustrés, courbes douces)
     const layers = [
       { top: -32, base: 4, hw: 28, color: "#0f2e4d", snowColor: "#e6f2fc" },
       { top: -54, base: -16, hw: 23, color: "#153a5d", snowColor: "#edf5fd" },
@@ -1190,7 +1209,6 @@ class ForestGame {
       ctx.closePath();
       ctx.fill();
 
-      // Calotte de neige sur le haut du feuillage
       ctx.fillStyle = L.snowColor;
       ctx.beginPath();
       ctx.moveTo(0, L.top);
@@ -1214,7 +1232,6 @@ class ForestGame {
     ctx.translate(x, y);
 
     if (l.found) {
-      // Petite lanterne apaisée / étoile posée sur la neige
       const halo = ctx.createRadialGradient(0, -10, 2, 0, -10, 24);
       halo.addColorStop(0, "rgba(186, 230, 253, 0.35)");
       halo.addColorStop(1, "rgba(186, 230, 253, 0)");
@@ -1238,7 +1255,6 @@ class ForestGame {
       return;
     }
 
-    // Grand halo doré invitant
     const glowR = 54 * pulse;
     const halo = ctx.createRadialGradient(0, -12, 4, 0, -12, glowR);
     halo.addColorStop(0, "rgba(254, 240, 138, 0.72)");
@@ -1249,13 +1265,11 @@ class ForestGame {
     ctx.arc(0, -12, glowR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ombre au sol
     ctx.fillStyle = "rgba(24, 50, 84, 0.28)";
     ctx.beginPath();
     ctx.ellipse(0, 10, 16, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Poteau en bois + bras
     ctx.strokeStyle = "#3f2e22";
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
@@ -1266,12 +1280,10 @@ class ForestGame {
     ctx.lineTo(8, -32);
     ctx.stroke();
 
-    // Petite oscillation de la lanterne suspendue
     const sway = Math.sin(this.elapsed * 2.5 + index) * 0.08;
     ctx.translate(8, -30);
     ctx.rotate(sway);
 
-    // Chapeau métal
     ctx.fillStyle = "#1e293b";
     ctx.beginPath();
     ctx.moveTo(-8, 6);
@@ -1280,7 +1292,6 @@ class ForestGame {
     ctx.closePath();
     ctx.fill();
 
-    // Verre lumineux
     ctx.fillStyle = "#fef3c7";
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1.6;
@@ -1289,13 +1300,11 @@ class ForestGame {
     ctx.fill();
     ctx.stroke();
 
-    // Flamme intérieure
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
     ctx.ellipse(0, 15, 2.8, 4.4 * pulse, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Base
     ctx.fillStyle = "#1e293b";
     ctx.beginPath();
     ctx.roundRect(-7, 21, 14, 3.5, 1.5);
@@ -1312,7 +1321,6 @@ class ForestGame {
 
     const pulse = 0.92 + 0.08 * Math.sin(this.elapsed * 3.0);
 
-    // Halo doré magique autour du refuge secret
     const aura = ctx.createRadialGradient(0, -4, 10, 0, -4, 96 * pulse);
     aura.addColorStop(0, "rgba(254, 240, 138, 0.72)");
     aura.addColorStop(0.45, "rgba(251, 191, 36, 0.28)");
@@ -1322,7 +1330,6 @@ class ForestGame {
     ctx.arc(0, -4, 96 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fumée douce de la cheminée (en coordonnées relatives à la cabane)
     for (let i = 0; i < this.smoke.length; i += 1) {
       const s = this.smoke[i];
       const prog = s.age / s.maxAge;
@@ -1334,13 +1341,11 @@ class ForestGame {
       ctx.fill();
     }
 
-    // Ombre sur la neige
     ctx.fillStyle = "rgba(18, 40, 70, 0.30)";
     ctx.beginPath();
     ctx.ellipse(0, 26, 48, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Corps du refuge symbolique (bois chaleureux)
     ctx.fillStyle = "#5c3d2e";
     ctx.strokeStyle = "#352117";
     ctx.lineWidth = 2;
@@ -1349,13 +1354,11 @@ class ForestGame {
     ctx.fill();
     ctx.stroke();
 
-    // Cheminée
     ctx.fillStyle = "#475569";
     ctx.beginPath();
     ctx.roundRect(15, -38, 12, 24, 2);
     ctx.fill();
 
-    // Toit pointu recouvert de neige
     ctx.fillStyle = "#1e3a5f";
     ctx.beginPath();
     ctx.moveTo(0, -42);
@@ -1376,13 +1379,11 @@ class ForestGame {
     ctx.closePath();
     ctx.fill();
 
-    // Porte bois
     ctx.fillStyle = "#3b2316";
     ctx.beginPath();
     ctx.roundRect(-10, 6, 20, 20, [9, 9, 0, 0]);
     ctx.fill();
 
-    // Fenêtre cintrée dorée (feu de bois intérieur)
     const winGlow = ctx.createRadialGradient(0, -12, 2, 0, -12, 22);
     winGlow.addColorStop(0, "rgba(255, 243, 196, 0.95)");
     winGlow.addColorStop(0.55, "rgba(251, 191, 36, 0.55)");
@@ -1405,7 +1406,6 @@ class ForestGame {
     ctx.lineTo(0, -6.5);
     ctx.stroke();
 
-    // Petite étiquette flottante
     ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = "#fef3c7";
@@ -1431,7 +1431,6 @@ class ForestGame {
       ctx.globalAlpha = fadeOut;
     }
 
-    // Halo doré chaleureux projeté sur la neige
     const owlGlow = ctx.createRadialGradient(0, hoverY + 8, 4, 0, hoverY + 8, 66);
     owlGlow.addColorStop(0, "rgba(254, 240, 138, 0.36)");
     owlGlow.addColorStop(1, "rgba(254, 240, 138, 0)");
@@ -1440,17 +1439,14 @@ class ForestGame {
     ctx.arc(0, hoverY + 8, 66, 0, Math.PI * 2);
     ctx.fill();
 
-    // Ombre ovale douce sur la neige en dessous
     ctx.fillStyle = "rgba(18, 44, 78, 0.24)";
     ctx.beginPath();
     ctx.ellipse(0, 22, 16 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Position en vol + léger roulis (bank)
     ctx.translate(0, hoverY);
     ctx.rotate(this.owl.bank);
 
-    // Petite lanterne/étoile dorée portée doucement sous les serres
     const charmY = 14 + Math.sin(this.elapsed * 4.5) * 1.4;
     ctx.strokeStyle = "rgba(253, 230, 138, 0.65)";
     ctx.lineWidth = 1.3;
@@ -1477,7 +1473,6 @@ class ForestGame {
     ctx.arc(0, charmY, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Queue en éventail
     ctx.fillStyle = "#6e442c";
     ctx.beginPath();
     ctx.moveTo(-7, 7);
@@ -1485,7 +1480,6 @@ class ForestGame {
     ctx.closePath();
     ctx.fill();
 
-    // Ailes battantes (Chouette hulotte : brun fauve, pointes sombres, lisérés crème)
     const drawWing = (side) => {
       ctx.save();
       ctx.scale(side, 1);
@@ -1499,7 +1493,6 @@ class ForestGame {
       ctx.closePath();
       ctx.fill();
 
-      // Pointes primaires sombres
       ctx.fillStyle = "#5a3622";
       ctx.beginPath();
       ctx.moveTo(22, -8 - wingLift * 0.65);
@@ -1508,7 +1501,6 @@ class ForestGame {
       ctx.closePath();
       ctx.fill();
 
-      // Reflet plume fauve clair
       ctx.strokeStyle = "rgba(220, 184, 150, 0.72)";
       ctx.lineWidth = 1.7;
       ctx.lineCap = "round";
@@ -1523,19 +1515,16 @@ class ForestGame {
     drawWing(-1);
     drawWing(1);
 
-    // Corps arrondi plumeté
     ctx.fillStyle = "#9e6b47";
     ctx.beginPath();
     ctx.ellipse(0, 1, 11.5, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Poitrail crème tacheté
     ctx.fillStyle = "#f6ece1";
     ctx.beginPath();
     ctx.ellipse(0, 2.5, 8.2, 8.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Petits chevrons de plumes brunes sur le poitrail
     ctx.strokeStyle = "rgba(110, 68, 44, 0.55)";
     ctx.lineWidth = 1.25;
     ctx.lineCap = "round";
@@ -1547,13 +1536,11 @@ class ForestGame {
       ctx.stroke();
     });
 
-    // Petite écharpe bleu glacier en hommage au style d'hiver
     ctx.fillStyle = "#38bdf8";
     ctx.beginPath();
     ctx.roundRect(-8.5, -7.5, 17, 4.2, 2.2);
     ctx.fill();
 
-    // Tête ronde de chouette hulotte (Strix aluco)
     ctx.save();
     ctx.translate(this.owl.facing * 1.2, -11.5);
 
@@ -1562,7 +1549,6 @@ class ForestGame {
     ctx.ellipse(0, 0, 11.2, 9.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Disque facial en cœur clair bordé de brun
     ctx.fillStyle = "#f2e6d8";
     ctx.strokeStyle = "#6e442c";
     ctx.lineWidth = 1.2;
@@ -1576,7 +1562,6 @@ class ForestGame {
     ctx.fill();
     ctx.stroke();
 
-    // Grands yeux sombres cerclés d'ambre chaud + reflets
     [-4.1, 4.1].forEach((ex) => {
       ctx.fillStyle = "#d97706";
       ctx.beginPath();
@@ -1594,7 +1579,6 @@ class ForestGame {
       ctx.fill();
     });
 
-    // Petit bec doré courbé
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
     ctx.moveTo(-2, 1.3);
@@ -1835,10 +1819,10 @@ function initMenu() {
   });
 
   function hydrateForm(data) {
-    const standardValues = ["Raclette à la bougie", "Fondue savoyarde", "Pâtes au saumon"];
-    if (standardValues.includes(data.dish)) {
-      const radio = form.querySelector('input[name="dish"][value="' + data.dish + '"]');
-      if (radio) radio.checked = true;
+    const matchingRadio = Array.from(form.querySelectorAll('input[name="dish"]'))
+      .find((r) => r.value !== "__custom__" && r.value === data.dish);
+    if (matchingRadio) {
+      matchingRadio.checked = true;
       customInput.value = "";
     } else if (data.dish) {
       const customRadio = form.querySelector('input[name="dish"][value="__custom__"]');

@@ -28,6 +28,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   background-color: var(--bg-deep);
   color: var(--text-main);
@@ -659,6 +663,61 @@ body {
   letter-spacing: 0.14em;
   color: var(--glacier-soft);
   opacity: 0.9;
+}
+
+.pass-scene {
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  margin-bottom: 20px;
+  border: 1px solid rgba(186, 230, 253, 0.22);
+  background: #071426;
+  box-shadow: 0 14px 32px rgba(2, 8, 17, 0.42);
+}
+
+.pass-scene__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pass-owl {
+  animation: passOwlFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes passOwlFloat {
+  0%, 100% { transform: translate(178px, 72px) rotate(-8deg) scale(0.96); }
+  50% { transform: translate(178px, 67px) rotate(-6deg) scale(0.96); }
+}
+
+.pass-window-glow {
+  animation: passFirePulse 2.8s ease-in-out infinite;
+}
+
+@keyframes passFirePulse {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+.pass-smoke {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: passSmokeRise 4.2s ease-out infinite;
+  opacity: 0;
+}
+
+.pass-smoke--2 {
+  animation-delay: 1.4s;
+}
+
+.pass-smoke--3 {
+  animation-delay: 2.8s;
+}
+
+@keyframes passSmokeRise {
+  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  20% { opacity: 0.45; }
+  100% { transform: translate(12px, -30px) scale(2.1); opacity: 0; }
 }
 
 .reveal-title {

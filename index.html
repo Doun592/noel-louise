@@ -39,14 +39,14 @@
           </svg>
         </div>
 
-        <p class="eyebrow">25 décembre 2026 · De la part d'Ivan</p>
+        <p class="eyebrow">Noël 2026 · De la part d'Ivan</p>
         <h1 id="intro-title" class="display-title">Joyeux Noël,<br>Louloute <span aria-hidden="true">✨</span></h1>
-        <p class="intro-subtitle">Cette année, ton cadeau ne rentre pas sous le sapin…</p>
+        <p class="intro-subtitle">Cette année, ton cadeau ne rentre pas sous le sapin…<br>Mais ce n'est pas ce que tu crois !</p>
 
         <div class="intro-note">
           <p>
             J'ai caché <strong>4 lanternes-indices</strong> dans une forêt d'hiver brumeuse.
-            Guide <strong>Aluco</strong> entre les sapins, évite les rafales de givre et retrouve-les pour découvrir ce que je t'ai réservé.
+            Guide <strong>Aluco</strong> entre les sapins, évite les rafales de givre et retrouve les indices pour découvrir ce que je t'ai préparé.
           </p>
         </div>
 
@@ -89,7 +89,7 @@
         <div class="canvas-frame">
           <canvas id="game-canvas" width="700" height="460" aria-label="Forêt enneigée interactive où tu guides la chouette Aluco vers les lanternes"></canvas>
           <div id="game-hint-pill" class="hint-pill" aria-hidden="true">
-            Glisse ton doigt ou clique pour faire voler Aluco ✨ Évite les tourbillons de givre !
+            Glisse ton doigt ou clique pour faire voler Aluco ✨<br>Évite les tourbillons de givre !
           </div>
         </div>
 
@@ -129,8 +129,196 @@
             <span class="pass-code">PASS N° 0902-27</span>
           </div>
 
+          <div class="pass-scene" aria-hidden="true">
+            <svg class="pass-scene__svg" viewBox="0 0 560 215" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="passSky" x1="0" y1="0" x2="0" y2="145" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#051020"/>
+                  <stop offset="0.58" stop-color="#0d2544"/>
+                  <stop offset="1" stop-color="#193b63"/>
+                </linearGradient>
+                <linearGradient id="passSnow" x1="0" y1="128" x2="0" y2="215" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#cde1f4"/>
+                  <stop offset="0.45" stop-color="#dbeaf8"/>
+                  <stop offset="1" stop-color="#a6c5e3"/>
+                </linearGradient>
+                <radialGradient id="passMoonHalo" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.34"/>
+                  <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="passCabinAura" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fef08a" stop-opacity="0.56"/>
+                  <stop offset="48%" stop-color="#fbbf24" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="passWinGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fff3c4" stop-opacity="0.95"/>
+                  <stop offset="55%" stop-color="#fbbf24" stop-opacity="0.52"/>
+                  <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="passLanternHalo" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
+                  <stop offset="45%" stop-color="#fbbf24" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+
+              <!-- Ciel nocturne hivernal -->
+              <rect width="560" height="150" fill="url(#passSky)"/>
+
+              <!-- Étoiles -->
+              <circle cx="46" cy="28" r="1.3" fill="#ebf6ff" opacity="0.75"/>
+              <circle cx="96" cy="52" r="1.1" fill="#ebf6ff" opacity="0.55"/>
+              <circle cx="154" cy="24" r="1.5" fill="#fef3c7" opacity="0.8"/>
+              <circle cx="218" cy="40" r="1" fill="#ebf6ff" opacity="0.6"/>
+              <circle cx="272" cy="18" r="1.4" fill="#ebf6ff" opacity="0.75"/>
+              <circle cx="334" cy="34" r="1.2" fill="#bae6fd" opacity="0.75"/>
+              <circle cx="386" cy="22" r="1.5" fill="#fef3c7" opacity="0.72"/>
+              <circle cx="428" cy="48" r="1" fill="#ebf6ff" opacity="0.55"/>
+              <circle cx="524" cy="28" r="1.2" fill="#ebf6ff" opacity="0.68"/>
+              <circle cx="536" cy="72" r="1" fill="#bae6fd" opacity="0.5"/>
+
+              <!-- Croissant de lune doux -->
+              <circle cx="478" cy="42" r="46" fill="url(#passMoonHalo)"/>
+              <circle cx="478" cy="42" r="17" fill="#f0f7ff"/>
+              <circle cx="471.5" cy="37.5" r="15" fill="#0b203b"/>
+
+              <!-- Collines lointaines & neige -->
+              <path d="M0 124 Q145 96 290 122 Q435 148 560 112 L560 215 L0 215 Z" fill="#163556"/>
+              <path d="M0 144 Q150 124 285 138 Q425 152 560 130 L560 215 L0 215 Z" fill="url(#passSnow)"/>
+
+              <!-- Sentier discret vers la cabane -->
+              <path d="M298 215 Q292 192 280 176" stroke="rgba(255,255,255,0.52)" stroke-width="26" stroke-linecap="round"/>
+
+              <!-- Sapins en arrière-plan & côtés (même style que le jeu) -->
+              <g transform="translate(52, 134) scale(0.95)">
+                <ellipse cx="0" cy="14" rx="26" ry="8" fill="rgba(18,42,74,0.22)"/>
+                <rect x="-5" y="0" width="10" height="16" rx="3" fill="#3b2c25"/>
+                <path d="M0 -32 Q18 -12 28 4 Q0 11 -28 4 Q-18 -12 0 -32Z" fill="#0f2e4d"/>
+                <path d="M0 -32 Q12 -21 17 -15 Q0 -10 -17 -15 Q-12 -21 0 -32Z" fill="#e6f2fc"/>
+                <path d="M0 -54 Q15 -34 23 -16 Q0 -9 -23 -16 Q-15 -34 0 -54Z" fill="#153a5d"/>
+                <path d="M0 -54 Q10 -43 14 -37 Q0 -32 -14 -37 Q-10 -43 0 -54Z" fill="#edf5fd"/>
+                <path d="M0 -74 Q10 -54 16 -36 Q0 -30 -16 -36 Q-10 -54 0 -74Z" fill="#1d4a72"/>
+                <path d="M0 -74 Q7 -63 10 -57 Q0 -52 -10 -57 Q-7 -63 0 -74Z" fill="#f5faff"/>
+              </g>
+              <g transform="translate(116, 126) scale(0.76)">
+                <rect x="-5" y="0" width="10" height="16" rx="3" fill="#3b2c25"/>
+                <path d="M0 -32 Q18 -12 28 4 Q0 11 -28 4 Q-18 -12 0 -32Z" fill="#0f2e4d"/>
+                <path d="M0 -32 Q12 -21 17 -15 Q0 -10 -17 -15 Q-12 -21 0 -32Z" fill="#e6f2fc"/>
+                <path d="M0 -54 Q15 -34 23 -16 Q0 -9 -23 -16 Q-15 -34 0 -54Z" fill="#153a5d"/>
+                <path d="M0 -54 Q10 -43 14 -37 Q0 -32 -14 -37 Q-10 -43 0 -54Z" fill="#edf5fd"/>
+                <path d="M0 -74 Q10 -54 16 -36 Q0 -30 -16 -36 Q-10 -54 0 -74Z" fill="#1d4a72"/>
+                <path d="M0 -74 Q7 -63 10 -57 Q0 -52 -10 -57 Q-7 -63 0 -74Z" fill="#f5faff"/>
+              </g>
+              <g transform="translate(432, 129) scale(0.8)">
+                <rect x="-5" y="0" width="10" height="16" rx="3" fill="#3b2c25"/>
+                <path d="M0 -32 Q18 -12 28 4 Q0 11 -28 4 Q-18 -12 0 -32Z" fill="#0f2e4d"/>
+                <path d="M0 -32 Q12 -21 17 -15 Q0 -10 -17 -15 Q-12 -21 0 -32Z" fill="#e6f2fc"/>
+                <path d="M0 -54 Q15 -34 23 -16 Q0 -9 -23 -16 Q-15 -34 0 -54Z" fill="#153a5d"/>
+                <path d="M0 -54 Q10 -43 14 -37 Q0 -32 -14 -37 Q-10 -43 0 -54Z" fill="#edf5fd"/>
+                <path d="M0 -74 Q10 -54 16 -36 Q0 -30 -16 -36 Q-10 -54 0 -74Z" fill="#1d4a72"/>
+                <path d="M0 -74 Q7 -63 10 -57 Q0 -52 -10 -57 Q-7 -63 0 -74Z" fill="#f5faff"/>
+              </g>
+              <g transform="translate(504, 146) scale(1.0)">
+                <ellipse cx="0" cy="14" rx="26" ry="8" fill="rgba(18,42,74,0.22)"/>
+                <rect x="-5" y="0" width="10" height="16" rx="3" fill="#3b2c25"/>
+                <path d="M0 -32 Q18 -12 28 4 Q0 11 -28 4 Q-18 -12 0 -32Z" fill="#0f2e4d"/>
+                <path d="M0 -32 Q12 -21 17 -15 Q0 -10 -17 -15 Q-12 -21 0 -32Z" fill="#e6f2fc"/>
+                <path d="M0 -54 Q15 -34 23 -16 Q0 -9 -23 -16 Q-15 -34 0 -54Z" fill="#153a5d"/>
+                <path d="M0 -54 Q10 -43 14 -37 Q0 -32 -14 -37 Q-10 -43 0 -54Z" fill="#edf5fd"/>
+                <path d="M0 -74 Q10 -54 16 -36 Q0 -30 -16 -36 Q-10 -54 0 -74Z" fill="#1d4a72"/>
+                <path d="M0 -74 Q7 -63 10 -57 Q0 -52 -10 -57 Q-7 -63 0 -74Z" fill="#f5faff"/>
+              </g>
+
+              <!-- Petite cabane en bois (identique au jeu) -->
+              <g transform="translate(280, 146) scale(1.18)">
+                <!-- Halo doré autour du refuge -->
+                <circle cx="0" cy="-4" r="78" fill="url(#passCabinAura)"/>
+
+                <!-- Fumée douce de la cheminée -->
+                <circle class="pass-smoke pass-smoke--1" cx="21" cy="-42" r="5" fill="#ebf5ff"/>
+                <circle class="pass-smoke pass-smoke--2" cx="24" cy="-46" r="6" fill="#ebf5ff"/>
+                <circle class="pass-smoke pass-smoke--3" cx="20" cy="-44" r="5.5" fill="#ebf5ff"/>
+
+                <!-- Ombre sur la neige -->
+                <ellipse cx="0" cy="26" rx="48" ry="12" fill="rgba(18,40,70,0.28)"/>
+
+                <!-- Murs en bois chaleureux -->
+                <rect x="-34" y="-8" width="68" height="34" rx="4" fill="#5c3d2e" stroke="#352117" stroke-width="2"/>
+
+                <!-- Cheminée -->
+                <rect x="15" y="-38" width="12" height="24" rx="2" fill="#475569"/>
+
+                <!-- Toit pointu recouvert de neige -->
+                <path d="M0 -42 L44 -4 L-44 -4 Z" fill="#1e3a5f"/>
+                <path d="M0 -44 Q24 -22 46 -5 Q38 2 28 -4 Q10 -14 0 -24 Q-10 -14 -28 -4 Q-38 2 -46 -5 Q-24 -22 0 -44Z" fill="#f1f7fd"/>
+
+                <!-- Porte bois cintrée -->
+                <path d="M-10 26 V15 A10 10 0 0 1 10 15 V26 Z" fill="#3b2316"/>
+
+                <!-- Fenêtre ronde illuminée par le feu de bois -->
+                <circle class="pass-window-glow" cx="0" cy="-12" r="22" fill="url(#passWinGlow)"/>
+                <circle cx="0" cy="-14" r="7.5" fill="#fef3c7"/>
+                <path d="M-7.5 -14 H7.5 M0 -21.5 V-6.5" stroke="#5c3d2e" stroke-width="1.6"/>
+              </g>
+
+              <!-- Petite lanterne dorée près du sentier -->
+              <g transform="translate(366, 174)">
+                <circle cx="6" cy="-14" r="24" fill="url(#passLanternHalo)"/>
+                <ellipse cx="0" cy="6" rx="10" ry="3.5" fill="rgba(24,50,84,0.25)"/>
+                <path d="M-3 6 V-22 Q-3 -27 4 -27 L6 -25" stroke="#3f2e22" stroke-width="3" stroke-linecap="round"/>
+                <path d="M1 -19 L6 -24 L11 -19 Z" fill="#1e293b"/>
+                <rect x="2" y="-19" width="8" height="10" rx="2" fill="#fef3c7" stroke="#334155" stroke-width="1.2"/>
+                <ellipse cx="6" cy="-13.5" rx="1.8" ry="2.8" fill="#f59e0b"/>
+              </g>
+
+              <!-- Aluco la chouette hulotte en vol -->
+              <g class="pass-owl" transform="translate(178, 72) rotate(-8) scale(0.96)">
+                <!-- Lanterne / étoile dorée suspendue -->
+                <line x1="0" y1="8" x2="0" y2="14" stroke="rgba(253,230,138,0.72)" stroke-width="1.3"/>
+                <circle cx="0" cy="17" r="11" fill="url(#passLanternHalo)"/>
+                <circle cx="0" cy="17" r="3.8" fill="#fef3c7"/>
+                <circle cx="0" cy="17" r="2" fill="#f59e0b"/>
+
+                <!-- Queue en éventail -->
+                <path d="M-7 7 Q0 16 7 7 Z" fill="#6e442c"/>
+
+                <!-- Aile gauche -->
+                <path d="M-8 -2 Q-22 -20 -35 -10 Q-32 1 -22 5 Q-14 6 -8 4 Z" fill="#8c5a3c"/>
+                <path d="M-22 -10 Q-30 -14 -35 -10 Q-32 0 -23 3 Z" fill="#5a3622"/>
+                <path d="M-11 -1 Q-19 -11 -27 -7" stroke="rgba(220,184,150,0.75)" stroke-width="1.6" stroke-linecap="round"/>
+
+                <!-- Aile droite -->
+                <path d="M8 -2 Q22 -20 35 -10 Q32 1 22 5 Q14 6 8 4 Z" fill="#8c5a3c"/>
+                <path d="M22 -10 Q30 -14 35 -10 Q32 0 23 3 Z" fill="#5a3622"/>
+                <path d="M11 -1 Q19 -11 27 -7" stroke="rgba(220,184,150,0.75)" stroke-width="1.6" stroke-linecap="round"/>
+
+                <!-- Corps & poitrail crème tacheté -->
+                <ellipse cx="0" cy="1" rx="11.5" ry="11" fill="#9e6b47"/>
+                <ellipse cx="0" cy="2.5" rx="8.2" ry="8.2" fill="#f6ece1"/>
+                <path d="M-4.5 0.2 L-3 1.8 L-1.5 0.2 M1.5 0.2 L3 1.8 L4.5 0.2 M-1.5 3.7 L0 5.3 L1.5 3.7 M-4 6.7 L-2.5 8.3 L-1 6.7 M1 6.7 L2.5 8.3 L4 6.7" stroke="rgba(110,68,44,0.55)" stroke-width="1.2" stroke-linecap="round"/>
+
+                <!-- Écharpe bleu glacier -->
+                <rect x="-8.5" y="-7.5" width="17" height="4.2" rx="2.1" fill="#38bdf8"/>
+
+                <!-- Tête ronde + disque facial en cœur -->
+                <g transform="translate(0, -11.5)">
+                  <ellipse cx="0" cy="0" rx="11.2" ry="9.5" fill="#8c5a3c"/>
+                  <path d="M0 6.2 C-10.5 5.2 -10.5 -6.5 -4 -6.2 Q0 -5.8 0 -3.4 Q0 -5.8 4 -6.2 C10.5 -6.5 10.5 5.2 0 6.2Z" fill="#f2e6d8" stroke="#6e442c" stroke-width="1.2"/>
+                  <circle cx="-4.1" cy="-0.5" r="2.7" fill="#d97706"/>
+                  <circle cx="-4.1" cy="-0.5" r="2.05" fill="#17171f"/>
+                  <circle cx="-3.4" cy="-1.2" r="0.75" fill="#ffffff"/>
+                  <circle cx="4.1" cy="-0.5" r="2.7" fill="#d97706"/>
+                  <circle cx="4.1" cy="-0.5" r="2.05" fill="#17171f"/>
+                  <circle cx="4.8" cy="-1.2" r="0.75" fill="#ffffff"/>
+                  <path d="M-2 1.3 L2 1.3 L0 4.6 Z" fill="#f59e0b"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+
           <h1 id="reveal-title" class="display-title reveal-title">
-            Une escapade secrète<br>rien que pour nous deux
+            Une escapade secrète pour une nuit rien qu'à deux
           </h1>
           <p class="reveal-subtitle">
             Pour Louise &amp; Ivan — Destination classée <strong>Top Secret</strong> jusqu'au départ <span aria-hidden="true">🤫</span>
@@ -153,7 +341,7 @@
             </li>
             <li>
               <span class="badge-icon" aria-hidden="true">🌲</span>
-              <span>Isolé dans les bois · Poêle à bois · Zéro Wi-Fi</span>
+              <span>La cabane de tes rêves isolée dans les bois</span>
             </li>
           </ul>
         </article>
@@ -215,7 +403,7 @@
               <div class="timeline-content">
                 <span class="timeline-time">Mercredi 10 fév. · Matin</span>
                 <h3 class="timeline-title">Réveil tout doux dans les arbres</h3>
-                <p>Petit-déjeuner bien au chaud au calme absolu, puis retour tranquille (on calera l'heure ensemble).</p>
+                <p>Petit-déjeuner bien au chaud au calme absolu, puis retour tranquille.</p>
               </div>
             </li>
           </ol>
@@ -232,20 +420,20 @@
               <legend class="menu-legend">Plat principal <span class="req-tag">au choix</span></legend>
               <div class="dish-grid">
                 <label class="dish-card">
-                  <input type="radio" name="dish" value="Raclette à la bougie" checked>
+                  <input type="radio" name="dish" value="Racl(onn)ette" checked>
                   <span class="dish-card__inner">
                     <span class="dish-emoji" aria-hidden="true">🧀</span>
-                    <span class="dish-name">Raclette à la bougie</span>
+                    <span class="dish-name">Racl(onn)ette</span>
                     <span class="dish-desc">Fromage fondant, charcuterie &amp; pommes de terre</span>
                   </span>
                 </label>
 
                 <label class="dish-card">
-                  <input type="radio" name="dish" value="Fondue savoyarde">
+                  <input type="radio" name="dish" value="Fondue">
                   <span class="dish-card__inner">
                     <span class="dish-emoji" aria-hidden="true">🫕</span>
-                    <span class="dish-name">Fondue savoyarde</span>
-                    <span class="dish-desc">Chaude, généreuse &amp; pain croustillant</span>
+                    <span class="dish-name">Fondue savoyarde ou bourguignonne</span>
+                    <span class="dish-desc">Viande ou pain et fromage ? À toi de choisir</span>
                   </span>
                 </label>
 
@@ -262,7 +450,7 @@
                   <input type="radio" name="dish" value="__custom__">
                   <span class="dish-card__inner">
                     <span class="dish-emoji" aria-hidden="true">✨</span>
-                    <span class="dish-name">Mon envie perso…</span>
+                    <span class="dish-name">Autre chose…</span>
                     <span class="dish-desc">Dis-moi ce qui te ferait rêver !</span>
                   </span>
                 </label>
@@ -283,16 +471,16 @@
                   <span>🥨 Planche apéro</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Jus de pomme chaud">
-                  <span>🍎 Jus de pomme chaud</span>
+                  <input type="checkbox" name="drinks" value="Jus de fruit">
+                  <span>🍎 Jus de fruit</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Cocktail sans alcool">
-                  <span>🫧 Cocktail sans alcool</span>
+                  <input type="checkbox" name="drinks" value="Cocktail">
+                  <span>🫧 Cocktail</span>
                 </label>
                 <label class="pill-option">
-                  <input type="checkbox" name="drinks" value="Chocolat chaud & guimauves">
-                  <span>☕ Chocolat chaud &amp; guimauves</span>
+                  <input type="checkbox" name="drinks" value="Chocolat chaud">
+                  <span>☕ Chocolat chaud</span>
                 </label>
                 <label class="pill-option">
                   <input type="checkbox" name="drinks" value="Infusion d'hiver">
@@ -335,7 +523,7 @@
             <!-- Note libre -->
             <div class="menu-group">
               <label for="menu-note" class="menu-legend" style="display:block;">Un petit mot ou une envie en plus ?</label>
-              <textarea id="menu-note" class="text-input text-area" rows="3" placeholder="Allergie, playlist, jeu de société, envie spéciale..." maxlength="400"></textarea>
+              <textarea id="menu-note" class="text-input text-area" rows="3" placeholder="Playlist, jeu de société, envie spéciale..." maxlength="400"></textarea>
             </div>
 
             <p id="menu-error" class="form-error" role="alert" hidden></p>
@@ -375,14 +563,14 @@
               <label class="check-item">
                 <input type="checkbox" data-pack="socks">
                 <span class="check-box" aria-hidden="true"></span>
-                <span>🧦 Tes plus grosses chaussettes cocooning</span>
+                <span>🧦 Tes plus grosses chaussettes</span>
               </label>
             </li>
             <li>
               <label class="check-item">
                 <input type="checkbox" data-pack="shoes">
                 <span class="check-box" aria-hidden="true"></span>
-                <span>🥾 De bonnes chaussures (petit sentier en forêt !)</span>
+                <span>🥾 De bonnes chaussures</span>
               </label>
             </li>
             <li>
@@ -396,7 +584,7 @@
               <label class="check-item">
                 <input type="checkbox" data-pack="offline">
                 <span class="check-box" aria-hidden="true"></span>
-                <span>📵 Envie de couper du monde (zéro Wi-Fi !)</span>
+                <span>📵 Envie de te couper du monde et t'enfermer avec moi</span>
               </label>
             </li>
             <li>

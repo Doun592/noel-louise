@@ -12,3 +12,7 @@ Desktop.ini
 # Logs & dependencies
 *.log
 node_modules/
+
+# Local mobile test helpers
+tester-sur-telephone.bat
+lancer-test-mobile.ps1
